@@ -187,7 +187,7 @@ const actualizarPerfil = async (req, res) => {
     });
     return res.status(200).json(perfil);
   } catch (error) {
-    if (error.code === '23505' && error.constraint === 'usuarios_telefono_unique_idx') {
+    if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Ese teléfono ya está asociado a otra cuenta.' });
     }
     console.error('Error al guardar perfil del proveedor:', error);
@@ -324,3 +324,30 @@ module.exports = { buscarProveedores, listarZonas, listarCategorias, obtenerDeta
 //   buscarProveedores,
 //   obtenerDetallePerfil
 // };
+
+// HU 05 + HU 06: /buscar acepta codigo_postal o zona (HU05); si no vienen, usa lat/lng/cat (HU06).
+const buscarGeo = module.exports.buscarProveedores;
+module.exports.buscarProveedores = async (req, res) => {
+  const codigo_postal = typeof req.query.codigo_postal === 'string' ? req.query.codigo_postal.trim() : '';
+  const zona = typeof req.query.zona === 'string' ? req.query.zona.trim() : '';
+
+  if (!codigo_postal && !zona) return buscarGeo(req, res);
+
+  if (codigo_postal && !CODIGO_POSTAL_REGEX.test(codigo_postal)) {
+    return res.status(400).json({ error: 'El codigo postal debe tener 5 digitos.' });
+  }
+  if (zona && zona.length > 150) {
+    return res.status(400).json({ error: 'La zona indicada no es valida.' });
+  }
+
+  try {
+    const proveedores = await proveedorRepo.buscarPorZona({
+      codigo_postal: codigo_postal || null,
+      zona: codigo_postal ? null : zona,
+    });
+    return res.json({ total: proveedores.length, proveedores });
+  } catch (err) {
+    console.error('Error al buscar proveedores:', err);
+    return res.status(500).json({ error: 'No fue posible realizar la busqueda.' });
+  }
+};

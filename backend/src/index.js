@@ -36,10 +36,10 @@ app.get('/api/health', async (req, res) => {
   }
 });
 // Rutas de autenticacion (HU 01): /api/auth/register, /api/auth/login, /api/auth/perfil
-app.use('/api/v1/auth', authRoutes);
+app.use(['/api/v1/auth', '/api/auth'], authRoutes);
 
 // Rutas de proveedores (HU 05): /api/proveedores/buscar, /api/proveedores/zonas
-app.use('/api/v1/proveedores', proveedorRoutes);
+app.use(['/api/v1/proveedores', '/api/proveedores'], proveedorRoutes);
 // app.use('/api/proveedores', require('./routes/proveedores.routes'));
 
 // COMENTADO DE RUTAS DE PROVEEDOR (HU 03)

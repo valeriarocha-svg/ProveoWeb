@@ -9,55 +9,64 @@ const pool = require('../config/db');
 //   return result.rows;
 // };
 
+const normalizarPerfil = (p) => {
+  if (!p) return null;
+  let fotos = p.fotos_trabajo;
+  if (typeof fotos === 'string') {
+    try { fotos = JSON.parse(fotos); } catch { fotos = []; }
+  }
+  return {
+    ...p,
+    fotos_trabajo: Array.isArray(fotos) ? fotos : [],
+    servicio_domicilio: p.servicio_domicilio === null ? null : Boolean(p.servicio_domicilio),
+    solo_cotizacion: p.solo_cotizacion === null ? null : Boolean(p.solo_cotizacion),
+  };
+};
+
 const obtenerPerfil = async (usuarioId) => {
-  const result = await db.query(
+  const [rows] = await pool.query(
     `SELECT u.nombre, p.nombre_negocio, p.tipo_servicio, p.formacion,
             p.servicio_domicilio, p.colonia, p.codigo_postal, p.foto_perfil_url,
             p.fotos_trabajo, p.solo_cotizacion, p.costo_aproximado,
             p.direccion_maps, p.descripcion, p.telefono
      FROM perfiles_proveedor p
      JOIN usuarios u ON u.id = p.usuario_id
-     WHERE p.usuario_id = $1`,
+     WHERE p.usuario_id = ?`,
     [usuarioId]
   );
-
-  return result.rows[0] || null;
+  return normalizarPerfil(rows[0]);
 };
 
 const guardarPerfil = async (usuarioId, perfil) => {
-  return db.transaction(async (client) => {
-    await client.query(
-      'UPDATE usuarios SET nombre = $1, telefono = $2 WHERE id = $3',
+  await db.transaction(async (conn) => {
+    await conn.query(
+      'UPDATE usuarios SET nombre = ?, telefono = ? WHERE id = ?',
       [perfil.nombre, perfil.telefono, usuarioId]
     );
 
-    const result = await client.query(
+    await conn.query(
       `INSERT INTO perfiles_proveedor (
          usuario_id, nombre_negocio, tipo_servicio, formacion, servicio_domicilio,
          colonia, codigo_postal, foto_perfil_url, fotos_trabajo, solo_cotizacion,
          costo_aproximado, direccion_maps, descripcion, telefono
        )
-       VALUES ($1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $2)
-       ON CONFLICT (usuario_id) DO UPDATE SET
-         nombre_negocio = EXCLUDED.nombre_negocio,
-         tipo_servicio = EXCLUDED.tipo_servicio,
-         formacion = EXCLUDED.formacion,
-         servicio_domicilio = EXCLUDED.servicio_domicilio,
-         colonia = EXCLUDED.colonia,
-         codigo_postal = EXCLUDED.codigo_postal,
-         foto_perfil_url = EXCLUDED.foto_perfil_url,
-         fotos_trabajo = EXCLUDED.fotos_trabajo,
-         solo_cotizacion = EXCLUDED.solo_cotizacion,
-         costo_aproximado = EXCLUDED.costo_aproximado,
-         direccion_maps = EXCLUDED.direccion_maps,
-         descripcion = EXCLUDED.descripcion,
-         telefono = EXCLUDED.telefono
-       RETURNING nombre_negocio, tipo_servicio, formacion, servicio_domicilio,
-                 colonia, codigo_postal, foto_perfil_url, fotos_trabajo,
-                 solo_cotizacion, costo_aproximado, direccion_maps, descripcion, telefono`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         nombre_negocio = VALUES(nombre_negocio),
+         tipo_servicio = VALUES(tipo_servicio),
+         formacion = VALUES(formacion),
+         servicio_domicilio = VALUES(servicio_domicilio),
+         colonia = VALUES(colonia),
+         codigo_postal = VALUES(codigo_postal),
+         foto_perfil_url = VALUES(foto_perfil_url),
+         fotos_trabajo = VALUES(fotos_trabajo),
+         solo_cotizacion = VALUES(solo_cotizacion),
+         costo_aproximado = VALUES(costo_aproximado),
+         direccion_maps = VALUES(direccion_maps),
+         descripcion = VALUES(descripcion),
+         telefono = VALUES(telefono)`,
       [
         usuarioId,
-        perfil.telefono,
         perfil.nombre_negocio,
         perfil.tipo_servicio,
         perfil.formacion,
@@ -65,18 +74,18 @@ const guardarPerfil = async (usuarioId, perfil) => {
         perfil.colonia,
         perfil.codigo_postal,
         perfil.foto_perfil_url,
-        perfil.fotos_trabajo,
+        JSON.stringify(perfil.fotos_trabajo || []),
         perfil.solo_cotizacion,
         perfil.costo_aproximado,
         perfil.direccion_maps,
         perfil.descripcion,
+        perfil.telefono,
       ]
     );
-
-    return { nombre: perfil.nombre, ...result.rows[0] };
   });
-};
 
+  return obtenerPerfil(usuarioId);
+};
 // HU 05/06: busca proveedores por codigo postal o por zona (colonia).
 // Devuelve los datos de las tarjetas del directorio (HU 06): nombre,
 // categorias, zona, calificacion promedio y total de resenas.

@@ -140,7 +140,7 @@ export default function Register() {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
-    confirmar: '',
+    confirmar: '', nombre: '',
     role: 'cliente',
   });
   const [error, setError] = useState('');
@@ -167,7 +167,7 @@ export default function Register() {
     setSubmitting(true);
     try {
       await registrar({
-        email: formData.email,
+        nombre: formData.nombre, email: formData.email,
         password: formData.password,
         role: formData.role,
       });
@@ -221,7 +221,7 @@ export default function Register() {
             </div>
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+              <label htmlFor="nombre" className="block text-sm font-medium text-gray-700">Nombre</label><input id="nombre" name="nombre" type="text" required maxLength={100} autoComplete="name" className="mt-1 block w-full border border-gray-300 rounded-md p-2.5 outline-none focus:border-blue-500" value={formData.nombre} onChange={handleChange} /></div><div><label htmlFor="email" className="block text-sm font-medium text-gray-700">
                 Correo electrónico
               </label>
               <input

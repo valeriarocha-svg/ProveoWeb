@@ -1,28 +1,20 @@
-const { Pool } = require('pg');
-
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL debe estar configurada para conectar con PostgreSQL.');
-}
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+const pool = require('./config/db');
 
 module.exports = {
-  query: (text, params) => pool.query(text, params),
+  query: (sql, params) => pool.query(sql, params),
   transaction: async (callback) => {
-    const client = await pool.connect();
+    const connection = await pool.getConnection();
 
     try {
-      await client.query('BEGIN');
-      const result = await callback(client);
-      await client.query('COMMIT');
+      await connection.beginTransaction();
+      const result = await callback(connection);
+      await connection.commit();
       return result;
     } catch (error) {
-      await client.query('ROLLBACK');
+      await connection.rollback();
       throw error;
     } finally {
-      client.release();
+      connection.release();
     }
   },
 };
