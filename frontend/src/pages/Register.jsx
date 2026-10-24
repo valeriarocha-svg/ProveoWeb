@@ -18,12 +18,7 @@ const Register = () => {
     setSubmitting(true);
     try {
       await api.post('/auth/registro', formData);
-      navigate('/login', {
-        state: {
-          mensaje: 'Registro exitoso. Inicia sesión para continuar.',
-          rol: formData.rol,
-        },
-      });
+      navigate('/login', { state: { mensaje: 'Registro exitoso. Inicia sesión para continuar.' } });
     } catch (error) {
       setError(error.response?.data?.error || 'No fue posible completar el registro.');
     } finally {
@@ -36,7 +31,7 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 flex justify-center">
+    <div className="py-12 px-4 sm:px-6 lg:px-8 flex justify-center">
       <div className="max-w-2xl w-full bg-white p-8 rounded-xl shadow-sm border">
         <div className="text-center mb-8">
           <h2 className="mt-4 text-3xl font-bold text-gray-900">Formulario de registro de usuario</h2>
@@ -71,7 +66,7 @@ const Register = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="col-span-2">
+            <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700">Nombre y apellidos *</label>
               <input type="text" name="nombre" required maxLength="100" className="mt-1 block w-full border border-gray-300 rounded-md p-2.5 outline-none focus:border-blue-500" value={formData.nombre} onChange={handleChange} />
             </div>
@@ -86,7 +81,7 @@ const Register = () => {
               <input type="tel" name="telefono" required maxLength="20" pattern="(?:\+?52[\s().-]*)?(?:[0-9][\s().-]*){10}" title="Ingresa 10 dígitos mexicanos, con o sin el prefijo +52." className="mt-1 block w-full border border-gray-300 rounded-md p-2.5 outline-none focus:border-blue-500" placeholder="+52 000 000 0000" value={formData.telefono} onChange={handleChange} />
             </div>
 
-            <div className="col-span-2">
+            <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700">Contraseña *</label>
               <div className="relative mt-1">
                 <input

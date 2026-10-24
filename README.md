@@ -1,65 +1,91 @@
 # Proveo
 
-Aplicación web para conectar clientes con proveedores de servicios. El repositorio contiene una interfaz React/Vite y una API Node.js/Express con PostgreSQL.
+Proyecto escolar: aplicación web que conecta a clientes con proveedores de servicios (plomería, electricidad, carpintería, etc.) de su zona.
 
-## Cambios documentados por historia de usuario
+- `frontend/`: React + Vite + Tailwind CSS.
+- `backend/`: API REST con Node.js + Express, MySQL 8 y autenticación JWT.
+- `backend/db/`: esquema, catálogos, datos de demostración y disparadores de MySQL.
+- `scripts/proveo.py`: automatiza instalación, base de datos, arranque y pruebas (solo usa la biblioteca estándar de Python).
 
-### HU 01: Registro e inicio de sesión
+## Cómo ejecutarlo
 
-**Objetivo:** permitir que clientes y proveedores creen una cuenta e inicien sesión con el tipo de cuenta correspondiente.
+### Opción A: con Docker (incluye MySQL)
 
-- El formulario de registro permite elegir entre los roles `cliente` y `proveedor` y solicita nombre, correo, teléfono y contraseña.
-- La API normaliza el correo y el teléfono mexicano antes de guardarlos. Rechaza correos o teléfonos que ya pertenecen a otra cuenta; hay índices únicos en la base de datos para reforzar esta validación.
-- La contraseña se valida en el navegador y en el servidor: debe tener entre 10 y 18 caracteres e incluir una mayúscula, un número y un símbolo. Este requisito es más estricto que el mínimo de ocho caracteres planteado inicialmente.
-- Las contraseñas se guardan como hash y no en texto plano. El inicio de sesión valida las credenciales, el rol elegido y que la cuenta esté activa.
-- Al iniciar sesión, la API entrega un token JWT con vigencia de siete días. La interfaz conserva el token y los datos públicos de la cuenta en el almacenamiento local; los proveedores van a `/perfil` y los clientes a la página de inicio.
-- Los errores de validación, credenciales y duplicados se muestran en los formularios. Se incluye un control para mostrar u ocultar la contraseña.
-
-**API:** `POST /api/v1/auth/registro` y `POST /api/v1/auth/login`.
-
-**Alcance pendiente:** el registro no verifica todavía que la persona controle su correo o teléfono; para ello se requiere integrar servicios de correo/SMS y el flujo de confirmación.
-
-### HU 03: Creación y edición del perfil de proveedor
-
-**Objetivo:** permitir que un proveedor complete y actualice la información con la que presenta sus servicios.
-
-- La ruta `/perfil` carga el perfil del proveedor autenticado y permite guardar cambios. Si no hay sesión válida, se redirige al inicio de sesión; una cuenta que no sea proveedora vuelve a la página de inicio.
-- El formulario incluye nombre, nombre del negocio, tipo de servicio/oficio, formación o experiencia, descripción, servicio a domicilio, colonia, código postal, teléfono, precio o cotización, enlace de Google Maps, foto de perfil y hasta cinco fotos de trabajos.
-- Se validan en el servidor los campos obligatorios, longitudes, código postal mexicano de cinco dígitos, teléfono, URL de Google Maps, formato y cantidad de imágenes, y la relación entre la opción de cotización y el costo.
-- Las imágenes aceptadas son JPG, PNG o WEBP, con un máximo de 5 MB cada una. Se guardan en `backend/uploads/`, que no se versiona; la interfaz muestra vistas previas y permite quitar imágenes de la galería antes de guardar.
-- El perfil se consulta y actualiza con `GET` y `PUT /api/v1/proveedores/perfil`; la carga de imágenes usa `POST /api/v1/proveedores/perfil/imagenes`. Las rutas del perfil requieren token Bearer y rol de proveedor. La respuesta de guardado devuelve los datos actualizados.
-- La API también ofrece `GET /api/v1/proveedores/buscar` para buscar por ubicación, radio y categoría. La barra de búsqueda está presente en la interfaz, pero aún no está conectada a este endpoint.
-- Las migraciones agregan campos de perfil e índices únicos para correo y teléfono. La configuración y el orden de aplicación se describen en [backend/README.md](backend/README.md).
-
-**Nota de alcance:** el repositorio incluye el formulario de edición y la API que persiste y devuelve el perfil, pero la interfaz actual no tiene una página pública independiente para visualizarlo. Por tanto, la visualización pública inmediata aún no está cubierta por la aplicación.
-
-### HU 04: Interfaz inicial general (Layout)
-
-**Objetivo:** proporcionar una estructura común de navegación y una experiencia visual consistente.
-
-- La aplicación usa React Router y comparte la barra de navegación en las vistas de inicio, registro, inicio de sesión y perfil.
-- La barra incorpora la marca y el logotipo de Proveo, accesos para iniciar sesión y registrarse cuando no hay sesión, y saludo, enlace al perfil de proveedor y cierre de sesión cuando la hay.
-- La navegación y los formularios usan estilos utilitarios Tailwind con una paleta coherente azul/gris, estados de carga y mensajes de error o confirmación.
-- Los formularios reorganizan sus campos con rejillas adaptables y la navegación oculta el área de búsqueda en pantallas pequeñas para adecuarse a móviles y escritorio. El campo de búsqueda es visual; no inicia una búsqueda desde la interfaz actual.
-
-## Estructura y tecnologías
-
-- `frontend/`: interfaz React, Vite, React Router y Tailwind CSS.
-- `backend/`: API Express, PostgreSQL, autenticación JWT, hash de contraseñas y carga de imágenes.
-- `backend/migrations/`: cambios incrementales al esquema de la base de datos.
-- `backend/test/`: pruebas unitarias de la política de contraseñas y normalización de teléfonos mexicanos.
-
-## Desarrollo local
-
-Instala las dependencias con `npm install` en `backend/` y `frontend/`. Configura la base PostgreSQL, las variables de entorno y ejecuta las migraciones siguiendo [backend/README.md](backend/README.md). Después, desde la raíz:
-
-```powershell
-npm --prefix backend start
-npm --prefix frontend run dev
+```bash
+python scripts/proveo.py docker
 ```
 
-Las pruebas unitarias del backend se ejecutan con:
+Abre http://localhost:5173. La base se crea y se llena sola la primera vez. Para reiniciarla: `docker compose down -v`.
 
-```powershell
-npm --prefix backend test
+### Opción B: con Node.js y MySQL instalados
+
+```bash
+python scripts/proveo.py setup   # crea .env e instala dependencias
+python scripts/proveo.py db      # crea la base "proveo" y carga los datos demo
+python scripts/proveo.py dev     # backend :3000 y frontend :5173
 ```
+
+Antes de `db`, revisa en `.env` los datos de conexión (`DB_HOST`, `DB_PORT`, `DB_ROOT_PASSWORD`). El comando `db` borra y vuelve a crear la base.
+
+Pruebas del backend y compilación del frontend: `python scripts/proveo.py test`.
+
+### Cuentas de demostración
+
+Todas usan la contraseña `Proveo2026!`.
+
+| Rol | Correo |
+| --- | --- |
+| Cliente | `cliente@proveo.mx` (tiene solicitudes en todos los estados y una tarjeta guardada) |
+| Proveedor | `proveedor@proveo.mx` (Plomería Pérez, con una solicitud pendiente) |
+| Administrador | `admin@proveo.mx` |
+
+## Historias de usuario cubiertas
+
+| HU | Dónde se ve |
+| --- | --- |
+| 01 Registro e inicio de sesión | `/register`, `/login`. Contraseña de 10 a 18 caracteres con mayúscula, número y símbolo; correo y teléfono únicos. Cada rol llega a su panel. |
+| 03 Perfil del proveedor | `/perfil`: datos, fotos, categorías y zona de cobertura. Los cambios se ven al instante en el perfil público. |
+| 04 Layout | Barra de navegación por rol, menú móvil y estilos comunes en `index.css`. |
+| 05 Búsqueda por zona | Código postal o selector de zona en el inicio y en `/buscar`; mensaje claro si no hay resultados. |
+| 06 Listado | Tarjetas con nombre, categoría, zona y calificación; orden y filtro por categoría. |
+| 07 Perfil público | `/proveedores/:id`: información, servicios, zona, reseñas y botón "Solicitar servicio". |
+| 08 Catálogo de servicios | Sección "Catálogo de servicios" en `/perfil` (agregar, editar, eliminar; precio o cotizable). |
+| 09 a 14 Solicitudes | `/panel`: envío con fecha y descripción, estado inicial Pendiente, aceptar/rechazar, en proceso, finalizada y cancelación (solo si está pendiente). |
+| 10 Notificaciones | Campana en la barra (se actualiza cada 20 s). |
+| 15 Historial | `/historial` con detalle: fechas, costo, contraparte, línea de tiempo y pagos. |
+| 16 Máquina de estados | `backend/src/utils/estados.js`; el backend rechaza saltos de flujo y acciones del rol equivocado. |
+| 17 a 20 Chat | `/mensajes`: conversación privada por solicitud aceptada, mensajes guardados en MySQL, bandeja ordenada por actividad y contador de no leídos. Se actualiza cada 4 s (sin WebSockets, para mantenerlo simple). |
+| 23 a 26 Reseñas | Calificar de 1 a 5 estrellas un servicio finalizado; el promedio se recalcula con un disparador de MySQL; desglose en el perfil público y resumen en el panel del proveedor. |
+| 27 y 28 Administración | `/admin`: métricas globales, baja/reactivación de usuarios y ocultar/eliminar reseñas. |
+| 29 Recuperar contraseña | `/recuperar-password`: enlace de un solo uso que vence en 30 min. Sin servidor SMTP, el enlace se muestra en pantalla y en la consola del backend. |
+
+Las HU 21 (indicador de conexión) y 22 (reconexión automática) se omitieron a propósito: el chat consulta el servidor periódicamente y los mensajes quedan guardados en la base de datos.
+
+### Pagos simulados
+
+En `/pagos` el cliente agrega tarjetas (con vista previa, validación Luhn, detección de marca y vencimiento), elige la predeterminada o las elimina. Desde el panel puede pagar el costo acordado de un servicio.
+
+No hay cobros reales. El navegador "tokeniza" la tarjeta y el servidor solo guarda el token, la marca, los últimos 4 dígitos y la vigencia; nunca el número completo ni el CVV. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4000 0000 0000 0002` (rechazada).
+
+## Máquina de estados de una solicitud
+
+```
+pendiente ──proveedor──▶ aceptada ──proveedor──▶ en_proceso ──proveedor──▶ finalizada
+    │ └─────proveedor──▶ rechazada
+    └───────cliente────▶ cancelada
+```
+
+## API (prefijo `/api/v1`)
+
+| Recurso | Endpoints |
+| --- | --- |
+| Autenticación | `POST /auth/registro`, `POST /auth/login`, `GET /auth/me`, `POST /auth/recuperar`, `POST /auth/restablecer` |
+| Catálogos | `GET /catalogos/zonas`, `GET /catalogos/categorias`, `GET /catalogos/codigos-postales/:cp` |
+| Proveedores | `GET /proveedores/buscar?cp=&zona_id=&categoria_id=&q=&orden=`, `GET /proveedores/:id`, `GET/PUT /proveedores/perfil`, `POST /proveedores/perfil/imagenes`, `GET/POST/PUT/DELETE /proveedores/servicios`, `GET /proveedores/resumen` |
+| Solicitudes | `POST /solicitudes`, `GET /solicitudes`, `GET /solicitudes/:id`, `PATCH /solicitudes/:id/estado`, `POST /solicitudes/:id/resena`, `POST /solicitudes/:id/pago` |
+| Chat | `GET /chats`, `GET/POST /chats/:solicitudId/mensajes` |
+| Notificaciones | `GET /notificaciones`, `POST /notificaciones/leer` |
+| Pagos | `GET/POST /pagos/metodos`, `PATCH /pagos/metodos/:id/predeterminado`, `DELETE /pagos/metodos/:id`, `GET /pagos` |
+| Administración | `GET /admin/metricas`, `GET /admin/usuarios`, `PATCH /admin/usuarios/:id/estatus`, `GET /admin/resenas`, `PATCH/DELETE /admin/resenas/:id` |
+
+Las rutas privadas requieren `Authorization: Bearer <token>`.

@@ -1,36 +1,32 @@
-# Backend local
+# Backend de Proveo
+
+API Express + MySQL 8. La forma más sencilla de configurarlo es con el script de la raíz (`python scripts/proveo.py setup` y `python scripts/proveo.py db`); consulta el [README principal](../README.md).
 
 ## Configuración
 
-El backend carga `PORT` y `DATABASE_URL` desde el `.env` de la raíz. También requiere `JWT_SECRET`, que se lee primero del entorno y después de `backend/.env.local`. Genera una clave local con:
+Las variables se leen del `.env` de la raíz (ver `.env.example`): `PORT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` y, opcionalmente, `FRONTEND_URL`, `CORS_ORIGIN` y `SMTP_*`.
 
-```powershell
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+## Base de datos
+
+Los scripts de `db/` se ejecutan en este orden (Docker los carga solo la primera vez):
+
+1. `init.sql`: juego de caracteres utf8mb4.
+2. `migrations/001_esquema.sql`: tablas.
+3. `migrations/001_zonas_servicios.sql`: zonas (alcaldías de la CDMX), códigos postales y categorías.
+4. `migrations/002_datos.sql`: usuarios, solicitudes, reseñas y pagos de demostración.
+5. `migrations/003_procedimiento.sql`: procedimiento `recalcular_calificacion` y disparadores que actualizan el promedio de cada proveedor al crear, ocultar o borrar reseñas.
+
+## Estructura
+
+- `src/routes/`: rutas por recurso. Las más pequeñas incluyen su lógica directamente.
+- `src/controllers/` y `src/repositories/`: autenticación y proveedores.
+- `src/services/`: solicitudes (máquina de estados, reseñas y pagos), chat, notificaciones y correo.
+- `src/utils/`: reglas puras (estados, contraseñas, teléfonos, métodos de pago) con pruebas en `test/`.
+
+Las imágenes subidas se guardan en `uploads/` (excluido de Git).
+
+## Pruebas
+
+```bash
+npm test
 ```
-
-Guarda el resultado como `JWT_SECRET=...` en `backend/.env.local`. Ese archivo está ignorado por Git; no guardes ni publiques secretos en archivos versionados.
-
-La base debe tener las tablas descritas en `migrations/tablas_respaldo` y PostGIS instalado. Para una base existente, ejecuta estas migraciones en orden:
-
-```powershell
-psql $env:DATABASE_URL -f backend/migrations/20261009_perfil_proveedor_sin_titulo.sql
-psql $env:DATABASE_URL -f backend/migrations/20261009_unique_user_contacts.sql
-psql $env:DATABASE_URL -f backend/migrations/20261009_proveedor_profile_details.sql
-```
-
-La segunda migración impide registrar emails duplicados ignorando mayúsculas y teléfonos duplicados en su formato normalizado.
-
-Las imágenes de perfiles y trabajos se guardan localmente en `backend/uploads/` (JPG, PNG o WEBP, máximo 5 MB por archivo); el directorio está excluido de Git. Para producción con varias instancias o almacenamiento efímero, configura almacenamiento de objetos persistente.
-
-El registro todavía no confirma que la persona controle el correo o el teléfono. Para habilitar esa verificación se necesita configurar un proveedor de correo y uno de SMS, junto con sus credenciales y el flujo de confirmación correspondiente.
-
-## Arranque
-
-Desde la raíz del repositorio:
-
-```powershell
-npm --prefix backend start
-npm --prefix frontend run dev
-```
-
-Registro y login están en `/api/v1/auth/registro` y `/api/v1/auth/login`. El perfil del proveedor usa `GET` y `PUT /api/v1/proveedores/perfil` con un token Bearer.
