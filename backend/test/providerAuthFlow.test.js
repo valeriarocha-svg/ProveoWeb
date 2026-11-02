@@ -5,9 +5,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-const originalDatabaseUrl = process.env.DATABASE_URL;
 const originalJwtSecret = process.env.JWT_SECRET;
-process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/proveo_test';
 process.env.JWT_SECRET = 'test-provider-auth-flow-secret';
 
 const db = require('../src/db');
@@ -21,10 +19,13 @@ test('registers a provider with a profile and lets that provider log in', async 
 
   db.query = async (sql, params) => {
     if (sql.includes('email_exists')) {
-      return { rows: [{ email_exists: false, telefono_exists: false }] };
+      return [{ email_exists: 0, telefono_exists: 0 }];
     }
-    if (sql.includes('FROM usuarios') && params[0] === user.email) {
-      return { rows: [{ ...user, estatus: 'activo' }] };
+    if (sql.includes('FROM usuarios WHERE email')) {
+      return params[0] === user.email ? [{ ...user, estatus: 'activo' }] : [];
+    }
+    if (sql.includes('UPDATE usuarios SET ultimo_acceso')) {
+      return { affectedRows: 1 };
     }
     throw new Error(`Unexpected database query: ${sql}`);
   };
@@ -33,17 +34,17 @@ test('registers a provider with a profile and lets that provider log in', async 
     query: async (sql, params) => {
       if (sql.includes('INSERT INTO usuarios')) {
         user = {
-          id: 'provider-user-id',
-          nombre: params[0],
-          email: params[1],
-          password_hash: params[3],
-          rol: params[4],
+          id: params[0],
+          nombre: params[1],
+          email: params[2],
+          password_hash: params[4],
+          rol: params[5],
         };
-        return { rows: [{ id: user.id, nombre: user.nombre, email: user.email, rol: user.rol }] };
+        return { affectedRows: 1 };
       }
       if (sql.includes('INSERT INTO perfiles_proveedor')) {
         providerProfile = { usuario_id: params[0], telefono: params[1] };
-        return { rows: [] };
+        return { affectedRows: 1 };
       }
       throw new Error(`Unexpected transaction query: ${sql}`);
     },
@@ -73,13 +74,13 @@ test('registers a provider with a profile and lets that provider log in', async 
 
     assert.equal(registrationResponse.status, 201);
     assert.deepEqual(registration.user, {
-      id: 'provider-user-id',
+      id: user.id,
       nombre: 'Proveedor de Prueba',
       email: 'proveedor@example.com',
       rol: 'proveedor',
     });
     assert.deepEqual(providerProfile, {
-      usuario_id: 'provider-user-id',
+      usuario_id: user.id,
       telefono: '+525512345678',
     });
     assert.notEqual(user.password_hash, 'Proveedor1!');
@@ -91,7 +92,6 @@ test('registers a provider with a profile and lets that provider log in', async 
       body: JSON.stringify({
         email: ' PROVEEDOR@example.com ',
         password: 'Proveedor1!',
-        rol: 'proveedor',
       }),
     });
     const login = await loginResponse.json();
@@ -102,6 +102,13 @@ test('registers a provider with a profile and lets that provider log in', async 
     const tokenPayload = jwt.verify(login.token, process.env.JWT_SECRET);
     assert.equal(tokenPayload.rol, 'proveedor');
     assert.equal(tokenPayload.sub, user.id);
+
+    const wrongPassword = await fetch(`${baseUrl}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'proveedor@example.com', password: 'Incorrecta1!' }),
+    });
+    assert.equal(wrongPassword.status, 401);
   } finally {
     await new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
@@ -110,7 +117,5 @@ test('registers a provider with a profile and lets that provider log in', async 
     db.transaction = originalTransaction;
     if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalJwtSecret;
-    if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = originalDatabaseUrl;
   }
 });

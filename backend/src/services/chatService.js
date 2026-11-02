@@ -1,0 +1,69 @@
+// Chat simple vinculado a una solicitud. Los mensajes se guardan en MySQL y la interfaz
+// consulta la conversación cada pocos segundos (no hay WebSockets).
+const crypto = require('crypto');
+const db = require('../db');
+const { HttpError } = require('../utils/http');
+const { ESTADOS_CON_CHAT } = require('../utils/estados');
+
+// HU 17: solo el cliente y el proveedor de una solicitud aceptada acceden a su conversación.
+const verificarAcceso = async (user, solicitudId) => {
+  const [solicitud] = await db.query(
+    'SELECT id, cliente_id, proveedor_id, estado FROM solicitudes WHERE id = ?',
+    [solicitudId]
+  );
+  if (!solicitud) throw new HttpError(404, 'La conversación no existe.');
+  if (solicitud.cliente_id !== user.id && solicitud.proveedor_id !== user.id) {
+    throw new HttpError(403, 'No tienes acceso a esta conversación.');
+  }
+  if (!ESTADOS_CON_CHAT.includes(solicitud.estado)) {
+    throw new HttpError(409, 'El chat se habilita cuando el proveedor acepta la solicitud.');
+  }
+  return solicitud;
+};
+
+// HU 19 y HU 20: bandeja ordenada por el mensaje más reciente, con contador de no leídos.
+const listarConversaciones = (user) => db.query(
+  `SELECT s.id AS solicitud_id, s.estado, s.descripcion,
+          IF(s.cliente_id = ?, COALESCE(p.nombre_negocio, up.nombre), uc.nombre) AS contraparte_nombre,
+          (SELECT m.contenido FROM mensajes_chat m WHERE m.solicitud_id = s.id
+           ORDER BY m.creado_en DESC LIMIT 1) AS ultimo_mensaje,
+          (SELECT COUNT(*) FROM mensajes_chat m
+           WHERE m.solicitud_id = s.id AND m.emisor_id <> ? AND m.leido_en IS NULL) AS no_leidos,
+          COALESCE((SELECT MAX(m.creado_en) FROM mensajes_chat m WHERE m.solicitud_id = s.id), s.actualizado_en) AS actividad
+   FROM solicitudes s
+   JOIN usuarios uc ON uc.id = s.cliente_id
+   JOIN usuarios up ON up.id = s.proveedor_id
+   JOIN perfiles_proveedor p ON p.usuario_id = s.proveedor_id
+   WHERE (s.cliente_id = ? OR s.proveedor_id = ?) AND s.estado IN (?)
+   ORDER BY actividad DESC`,
+  [user.id, user.id, user.id, user.id, ESTADOS_CON_CHAT]
+);
+
+// HU 18: mensajes en orden cronológico. Al abrir la conversación se marcan como leídos (HU 20).
+const obtenerMensajes = async (user, solicitudId) => {
+  await verificarAcceso(user, solicitudId);
+  await db.query(
+    `UPDATE mensajes_chat SET leido_en = CURRENT_TIMESTAMP(3)
+     WHERE solicitud_id = ? AND emisor_id <> ? AND leido_en IS NULL`,
+    [solicitudId, user.id]
+  );
+  return db.query(
+    `SELECT id, emisor_id, contenido, creado_en, leido_en
+     FROM mensajes_chat WHERE solicitud_id = ? ORDER BY creado_en ASC`,
+    [solicitudId]
+  );
+};
+
+const enviarMensaje = async (user, solicitudId, contenido) => {
+  const texto = typeof contenido === 'string' ? contenido.trim() : '';
+  if (!texto || texto.length > 2000) throw new HttpError(400, 'Escribe un mensaje de hasta 2000 caracteres.');
+  await verificarAcceso(user, solicitudId);
+  const id = crypto.randomUUID();
+  await db.query(
+    'INSERT INTO mensajes_chat (id, solicitud_id, emisor_id, contenido) VALUES (?, ?, ?, ?)',
+    [id, solicitudId, user.id, texto]
+  );
+  return { id, emisor_id: user.id, contenido: texto, creado_en: new Date().toISOString(), leido_en: null };
+};
+
+module.exports = { listarConversaciones, obtenerMensajes, enviarMensaje };

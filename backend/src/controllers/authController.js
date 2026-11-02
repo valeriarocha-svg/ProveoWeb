@@ -1,8 +1,13 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { normalizeMexicanPhone } = require('../utils/mexicanPhone');
-const { validatePassword } = require('../utils/passwordPolicy');
+const { validatePassword, PASSWORD_RULE_MESSAGE } = require('../utils/passwordPolicy');
+const { HttpError, asyncHandler, isDuplicate, text } = require('../utils/http');
+const { enviarCorreo, correoConfigurado } = require('../services/correoService');
+
+const RESET_TTL_MINUTES = 30;
 
 const publicUser = (user) => ({
   id: user.id,
@@ -23,119 +28,191 @@ const crearToken = (user) => {
   );
 };
 
-const registrar = async (req, res) => {
-  const { nombre, email, password, rol } = req.body;
-  const nombreNormalizado = typeof nombre === 'string' ? nombre.trim() : '';
-  const emailNormalizado = typeof email === 'string' ? email.trim().toLowerCase() : '';
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
-  if (!nombreNormalizado || nombreNormalizado.length > 100) {
-    return res.status(400).json({ error: 'El nombre es obligatorio y no debe superar 100 caracteres.' });
+const registrar = asyncHandler(async (req, res) => {
+  const { password, rol } = req.body;
+  const nombre = text(req.body.nombre);
+  const email = text(req.body.email).toLowerCase();
+
+  if (!nombre || nombre.length > 100) {
+    throw new HttpError(400, 'El nombre es obligatorio y no debe superar 100 caracteres.');
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado) || emailNormalizado.length > 150) {
-    return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) {
+    throw new HttpError(400, 'Ingresa un correo electrónico válido.');
   }
   if (!validatePassword(password)) {
-    return res.status(400).json({
-      error: 'La contraseña debe tener entre 10 y 18 caracteres e incluir al menos una mayúscula, un número y un símbolo.',
-    });
-  }
-  if (typeof req.body.telefono !== 'string' || !normalizeMexicanPhone(req.body.telefono)) {
-    return res.status(400).json({ error: 'Ingresa un teléfono mexicano válido de 10 dígitos, con o sin el prefijo +52.' });
+    throw new HttpError(400, PASSWORD_RULE_MESSAGE);
   }
   const telefono = normalizeMexicanPhone(req.body.telefono);
+  if (!telefono) {
+    throw new HttpError(400, 'Ingresa un teléfono mexicano válido de 10 dígitos, con o sin el prefijo +52.');
+  }
   if (!['cliente', 'proveedor'].includes(rol)) {
-    return res.status(400).json({ error: 'El tipo de cuenta debe ser cliente o proveedor.' });
+    throw new HttpError(400, 'El tipo de cuenta debe ser cliente o proveedor.');
   }
 
+  const [duplicate] = await db.query(
+    `SELECT
+       EXISTS (SELECT 1 FROM usuarios WHERE email = ?) AS email_exists,
+       EXISTS (SELECT 1 FROM usuarios WHERE telefono = ?) AS telefono_exists`,
+    [email, telefono]
+  );
+  if (duplicate.email_exists) {
+    throw new HttpError(409, 'Ya existe una cuenta con ese correo electrónico.');
+  }
+  if (duplicate.telefono_exists) {
+    throw new HttpError(409, 'Ya existe una cuenta con ese número de teléfono.');
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const user = { id: crypto.randomUUID(), nombre, email, rol };
+
   try {
-    const duplicate = await db.query(
-      `SELECT
-         EXISTS (SELECT 1 FROM usuarios WHERE lower(trim(email)) = $1) AS email_exists,
-         EXISTS (SELECT 1 FROM usuarios WHERE telefono = $2) AS telefono_exists`,
-      [emailNormalizado, telefono]
-    );
-
-    if (duplicate.rows[0].email_exists) {
-      return res.status(409).json({ error: 'Ya existe una cuenta con ese correo electrónico.' });
-    }
-    if (duplicate.rows[0].telefono_exists) {
-      return res.status(409).json({ error: 'Ya existe una cuenta con ese número de teléfono.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-    const user = await db.transaction(async (client) => {
-      const result = await client.query(
-        `INSERT INTO usuarios (nombre, email, telefono, password_hash, rol)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, nombre, email, rol`,
-        [nombreNormalizado, emailNormalizado, telefono, passwordHash, rol]
+    await db.transaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO usuarios (id, nombre, email, telefono, password_hash, rol)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [user.id, nombre, email, telefono, passwordHash, rol]
       );
-      const registeredUser = result.rows[0];
-
       if (rol === 'proveedor') {
-        await client.query(
-          `INSERT INTO perfiles_proveedor (usuario_id, telefono)
-           VALUES ($1, $2)`,
-          [registeredUser.id, telefono]
+        await tx.query(
+          'INSERT INTO perfiles_proveedor (usuario_id, telefono, fotos_trabajo) VALUES (?, ?, JSON_ARRAY())',
+          [user.id, telefono]
         );
       }
-
-      return registeredUser;
-    });
-
-    return res.status(201).json({
-      mensaje: 'Registro exitoso. Inicia sesión para continuar.',
-      user: publicUser(user),
     });
   } catch (error) {
-    if (error.code === '23505' && error.constraint === 'usuarios_email_unique_idx') {
-      return res.status(409).json({ error: 'Ya existe una cuenta con ese correo electrónico.' });
+    if (isDuplicate(error, 'uq_usuarios_email')) {
+      throw new HttpError(409, 'Ya existe una cuenta con ese correo electrónico.');
     }
-    if (error.code === '23505' && error.constraint === 'usuarios_telefono_unique_idx') {
-      return res.status(409).json({ error: 'Ya existe una cuenta con ese número de teléfono.' });
+    if (isDuplicate(error, 'uq_usuarios_telefono')) {
+      throw new HttpError(409, 'Ya existe una cuenta con ese número de teléfono.');
     }
-    console.error('Error al registrar usuario:', error);
-    return res.status(500).json({ error: 'No fue posible completar el registro.' });
+    throw error;
   }
-};
 
-const iniciarSesion = async (req, res) => {
-  const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const { password, rol } = req.body;
+  return res.status(201).json({
+    mensaje: 'Registro exitoso. Inicia sesión para continuar.',
+    user: publicUser(user),
+  });
+});
+
+// El rol se toma de la cuenta: cada usuario llega a su panel sin elegir el tipo de cuenta.
+const iniciarSesion = asyncHandler(async (req, res) => {
+  const email = text(req.body.email).toLowerCase();
+  const { password } = req.body;
 
   if (!email || typeof password !== 'string' || !password) {
-    return res.status(400).json({ error: 'El correo y la contraseña son obligatorios.' });
-  }
-  if (!['cliente', 'proveedor'].includes(rol)) {
-    return res.status(400).json({ error: 'Selecciona si inicias sesión como cliente o proveedor.' });
+    throw new HttpError(400, 'El correo y la contraseña son obligatorios.');
   }
 
-  try {
-    const result = await db.query(
-      `SELECT id, nombre, email, password_hash, rol, estatus
-       FROM usuarios
-       WHERE email = $1`,
-      [email]
+  const [user] = await db.query(
+    'SELECT id, nombre, email, password_hash, rol, estatus FROM usuarios WHERE email = ?',
+    [email]
+  );
+
+  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    throw new HttpError(401, 'Correo o contraseña incorrectos.');
+  }
+  if (user.estatus !== 'activo') {
+    throw new HttpError(403, 'Tu cuenta fue suspendida. Escríbenos a soporte@proveo.mx para más información.');
+  }
+
+  await db.query('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = ?', [user.id]);
+
+  return res.status(200).json({
+    token: crearToken(user),
+    user: publicUser(user),
+  });
+});
+
+const obtenerSesion = asyncHandler(async (req, res) => {
+  const [user] = await db.query('SELECT id, nombre, email, rol FROM usuarios WHERE id = ?', [req.user.id]);
+  if (!user) throw new HttpError(404, 'La cuenta no existe.');
+  return res.json({ user: publicUser(user) });
+});
+
+// HU 29: genera un enlace de un solo uso. La respuesta es la misma exista o no el
+// correo, para no revelar qué direcciones están registradas.
+const solicitarRecuperacion = asyncHandler(async (req, res) => {
+  const email = text(req.body.email).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpError(400, 'Ingresa un correo electrónico válido.');
+  }
+
+  const respuesta = {
+    mensaje: 'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. El enlace vence en 30 minutos.',
+  };
+
+  const [user] = await db.query(
+    "SELECT id, nombre FROM usuarios WHERE email = ? AND estatus = 'activo'",
+    [email]
+  );
+  if (!user) return res.json(respuesta);
+
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.transaction(async (tx) => {
+    // Un nuevo enlace invalida los anteriores que sigan sin usarse.
+    await tx.query(
+      'UPDATE password_resets SET usado_en = NOW() WHERE usuario_id = ? AND usado_en IS NULL',
+      [user.id]
     );
-    const user = result.rows[0];
+    await tx.query(
+      `INSERT INTO password_resets (usuario_id, token_hash, expira_en)
+       VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
+      [user.id, hashToken(token), RESET_TTL_MINUTES]
+    );
+  });
 
-    if (
-      !user ||
-      user.estatus !== 'activo' ||
-      user.rol !== rol ||
-      !(await bcrypt.compare(password, user.password_hash))
-    ) {
-      return res.status(401).json({ error: 'Correo, contraseña o tipo de cuenta incorrectos.' });
-    }
+  const baseUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const enlace = `${baseUrl}/restablecer-password?token=${token}`;
+  await enviarCorreo({
+    para: email,
+    asunto: 'Restablece tu contraseña de Proveo',
+    texto: `Hola ${user.nombre}:\n\nUsa este enlace para crear una nueva contraseña (vence en ${RESET_TTL_MINUTES} minutos y solo funciona una vez):\n${enlace}\n\nSi no lo solicitaste, ignora este correo.`,
+  });
 
-    return res.status(200).json({
-      token: crearToken(user),
-      user: publicUser(user),
-    });
-  } catch (error) {
-    console.error('Error al iniciar sesión:', error);
-    return res.status(500).json({ error: 'No fue posible iniciar sesión.' });
+  // Sin servidor de correo en desarrollo, el enlace se devuelve para poder completar el flujo.
+  if (!correoConfigurado() && process.env.NODE_ENV !== 'production') {
+    respuesta.enlace_desarrollo = enlace;
   }
-};
+  return res.json(respuesta);
+});
 
-module.exports = { registrar, iniciarSesion };
+const restablecerPassword = asyncHandler(async (req, res) => {
+  const token = typeof req.body.token === 'string' ? req.body.token : '';
+  const { password } = req.body;
+
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    throw new HttpError(400, 'El enlace de recuperación no es válido.');
+  }
+  if (!validatePassword(password)) {
+    throw new HttpError(400, PASSWORD_RULE_MESSAGE);
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  await db.transaction(async (tx) => {
+    const [reset] = await tx.query(
+      `SELECT id, usuario_id FROM password_resets
+       WHERE token_hash = ? AND usado_en IS NULL AND expira_en > NOW()
+       FOR UPDATE`,
+      [hashToken(token)]
+    );
+    if (!reset) {
+      throw new HttpError(400, 'El enlace de recuperación ya se usó o expiró. Solicita uno nuevo.');
+    }
+    await tx.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [passwordHash, reset.usuario_id]);
+    await tx.query('UPDATE password_resets SET usado_en = NOW() WHERE id = ?', [reset.id]);
+  });
+
+  return res.json({ mensaje: 'Tu contraseña se actualizó. Ya puedes iniciar sesión.' });
+});
+
+module.exports = {
+  registrar,
+  iniciarSesion,
+  obtenerSesion,
+  solicitarRecuperacion,
+  restablecerPassword,
+};
