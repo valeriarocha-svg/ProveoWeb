@@ -23,12 +23,21 @@ const Mensajes = () => {
   }, []);
   usePolling(cargarBandeja, 10000);
 
+  // HU 20: al abrir una conversación los mensajes pendientes se marcan como leídos y
+  // se sincroniza de inmediato el contador de no leídos en la bandeja lateral.
   const cargarMensajes = useCallback(() => {
     if (!solicitudId) return;
     api.get(`/chats/${solicitudId}/mensajes`)
-      .then(({ data }) => { setMensajes(data); setError(''); })
+      .then(({ data }) => {
+        setMensajes(data);
+        setError('');
+        setConversaciones((actual) => actual.map((c) => (
+          c.solicitud_id === solicitudId ? { ...c, no_leidos: 0 } : c
+        )));
+        cargarBandeja();
+      })
       .catch((err) => setError(errorMessage(err, 'No fue posible cargar la conversación.')));
-  }, [solicitudId]);
+  }, [solicitudId, cargarBandeja]);
   usePolling(cargarMensajes, 4000);
 
   useEffect(() => { setMensajes([]); }, [solicitudId]);
