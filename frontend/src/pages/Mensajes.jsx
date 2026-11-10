@@ -6,8 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { Alert, Avatar, EstadoBadge, usePolling } from '../components/ui';
 import { formatTime, timeAgo } from '../utils/format';
 
-// Chat simple (HU 17 a HU 20): los mensajes se guardan en la base de datos y la pantalla
-// se actualiza cada 4 segundos, sin recargar la página.
+// Chat (HU 17 a HU 21): los mensajes se guardan en la base de datos y la pantalla
+// se actualiza cada 4 segundos, mostrando indicadores de lectura y de actividad.
 const Mensajes = () => {
   const { solicitudId } = useParams();
   const { user } = useAuth();
@@ -68,7 +68,14 @@ const Mensajes = () => {
           {conversaciones.length === 0 && <p className="p-4 text-sm text-gray-500">Las conversaciones aparecen cuando un proveedor acepta una solicitud.</p>}
           {conversaciones.map((c) => (
             <Link key={c.solicitud_id} to={`/mensajes/${c.solicitud_id}`} className={`flex gap-3 border-b p-4 hover:bg-gray-50 ${c.solicitud_id === solicitudId ? 'bg-blue-50' : ''}`}>
-              <Avatar name={c.contraparte_nombre} size="sm" />
+              <div className="relative shrink-0">
+                <Avatar name={c.contraparte_nombre} size="sm" />
+                <span
+                  title={c.contraparte_activa ? 'En línea' : 'Desconectado'}
+                  aria-label={c.contraparte_activa ? 'En línea' : 'Desconectado'}
+                  className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${c.contraparte_activa ? 'bg-emerald-500' : 'bg-gray-300'}`}
+                />
+              </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate font-medium">{c.contraparte_nombre}</p>
@@ -90,8 +97,24 @@ const Mensajes = () => {
             <>
               <div className="flex items-center gap-3 border-b p-4">
                 <button type="button" onClick={() => navigate('/mensajes')} aria-label="Volver" className="md:hidden"><ArrowLeft className="h-5 w-5" /></button>
-                <p className="font-semibold">{actual?.contraparte_nombre || 'Conversación'}</p>
-                {actual && <EstadoBadge estado={actual.estado} />}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate font-semibold">{actual?.contraparte_nombre || 'Conversación'}</p>
+                    {actual && <EstadoBadge estado={actual.estado} />}
+                  </div>
+                  {actual && (
+                    <p className="flex items-center gap-1.5 text-xs" role="status">
+                      <span className={`inline-block h-2 w-2 rounded-full ${actual.contraparte_activa ? 'bg-emerald-500' : 'bg-gray-300'}`} />
+                      <span className={actual.contraparte_activa ? 'font-medium text-emerald-700' : 'text-gray-500'}>
+                        {actual.contraparte_activa
+                          ? 'En línea'
+                          : actual.contraparte_ultimo_acceso
+                            ? `Activo ${timeAgo(actual.contraparte_ultimo_acceso)}`
+                            : 'Desconectado'}
+                      </span>
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="flex-1 space-y-2 overflow-y-auto bg-gray-50 p-4">
                 {error && <Alert>{error}</Alert>}
