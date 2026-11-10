@@ -1,8 +1,8 @@
-// Chat simple vinculado a una solicitud. Los mensajes se guardan en MySQL y la interfaz
-// consulta la conversación cada pocos segundos (no hay WebSockets).
+// Chat vinculado a una solicitud (HU 17 a HU 22). Los mensajes se guardan en MySQL,
+// se registra la actividad de cada participante y se soporta reconexión idempotente con client_id.
 const crypto = require('crypto');
 const db = require('../db');
-const { HttpError } = require('../utils/http');
+const { HttpError, isDuplicate } = require('../utils/http');
 const { ESTADOS_CON_CHAT } = require('../utils/estados');
 
 // HU 21: segundos durante los cuales se considera activa/conectada a la contraparte en el chat.
@@ -68,23 +68,57 @@ const obtenerMensajes = async (user, solicitudId) => {
     [solicitudId, user.id]
   );
   return db.query(
-    `SELECT id, emisor_id, contenido, creado_en, leido_en
+    `SELECT id, emisor_id, contenido, client_id, creado_en, leido_en
      FROM mensajes_chat WHERE solicitud_id = ? ORDER BY creado_en ASC`,
     [solicitudId]
   );
 };
 
-const enviarMensaje = async (user, solicitudId, contenido) => {
+// HU 22: guarda el mensaje en la base de datos e impide duplicados cuando el cliente
+// reenvía automáticamente mensajes pendientes tras recuperar la conexión (client_id).
+const enviarMensaje = async (user, solicitudId, contenido, clientId = null) => {
   const texto = typeof contenido === 'string' ? contenido.trim() : '';
   if (!texto || texto.length > 2000) throw new HttpError(400, 'Escribe un mensaje de hasta 2000 caracteres.');
+  const normalClientId = typeof clientId === 'string' && clientId.trim() && clientId.trim().length <= 64
+    ? clientId.trim()
+    : null;
+
   await verificarAcceso(user, solicitudId);
   await registrarActividad(user.id);
+
+  if (normalClientId) {
+    const [existente] = await db.query(
+      'SELECT id, emisor_id, contenido, client_id, creado_en, leido_en FROM mensajes_chat WHERE emisor_id = ? AND client_id = ?',
+      [user.id, normalClientId]
+    );
+    if (existente) return existente;
+  }
+
   const id = crypto.randomUUID();
-  await db.query(
-    'INSERT INTO mensajes_chat (id, solicitud_id, emisor_id, contenido) VALUES (?, ?, ?, ?)',
-    [id, solicitudId, user.id, texto]
-  );
-  return { id, emisor_id: user.id, contenido: texto, creado_en: new Date().toISOString(), leido_en: null };
+  try {
+    await db.query(
+      'INSERT INTO mensajes_chat (id, solicitud_id, emisor_id, contenido, client_id) VALUES (?, ?, ?, ?, ?)',
+      [id, solicitudId, user.id, texto, normalClientId]
+    );
+  } catch (error) {
+    if (normalClientId && isDuplicate(error, 'uq_mensajes_client_id')) {
+      const [existente] = await db.query(
+        'SELECT id, emisor_id, contenido, client_id, creado_en, leido_en FROM mensajes_chat WHERE emisor_id = ? AND client_id = ?',
+        [user.id, normalClientId]
+      );
+      if (existente) return existente;
+    }
+    throw error;
+  }
+
+  return {
+    id,
+    emisor_id: user.id,
+    contenido: texto,
+    client_id: normalClientId,
+    creado_en: new Date().toISOString(),
+    leido_en: null,
+  };
 };
 
 module.exports = { listarConversaciones, obtenerMensajes, enviarMensaje, VENTANA_ACTIVO_SEG };

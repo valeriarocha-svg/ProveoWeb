@@ -54,12 +54,10 @@ Todas usan la contraseña `Proveo2026!`.
 | 10 Notificaciones | Campana en la barra (se actualiza cada 20 s). |
 | 15 Historial | `/historial` con detalle: fechas, costo, contraparte, línea de tiempo y pagos. |
 | 16 Máquina de estados | `backend/src/utils/estados.js`; el backend rechaza saltos de flujo y acciones del rol equivocado. |
-| 17 a 20 Chat | `/mensajes`: conversación privada por solicitud aceptada, mensajes guardados en MySQL, bandeja ordenada por actividad y contador de no leídos. Se actualiza cada 4 s (sin WebSockets, para mantenerlo simple). |
+| 17 a 22 Chat avanzado y sincronización | `/mensajes`: conversación privada por solicitud aceptada, mensajes persistidos en MySQL (`mensajes_chat`), bandeja ordenada por actividad, contador de no leídos y marcado automático al abrir la conversación (HU 20), indicador visual de actividad/conexión en línea de la contraparte (HU 21) y reconexión automática con cola local e idempotencia por `client_id` para no perder mensajes escritos ante cortes de red (HU 22). |
 | 23 a 26 Reseñas | Calificar de 1 a 5 estrellas un servicio finalizado; el promedio se recalcula con un disparador de MySQL; desglose en el perfil público y resumen en el panel del proveedor. |
 | 27 y 28 Administración | `/admin`: métricas globales, baja/reactivación de usuarios y ocultar/eliminar reseñas. |
 | 29 Recuperar contraseña | `/recuperar-password`: enlace de un solo uso que vence en 30 min. Sin servidor SMTP, el enlace se muestra en pantalla y en la consola del backend. |
-
-Las HU 21 (indicador de conexión) y 22 (reconexión automática) se omitieron a propósito: el chat consulta el servidor periódicamente y los mensajes quedan guardados en la base de datos.
 
 ### Pagos simulados
 

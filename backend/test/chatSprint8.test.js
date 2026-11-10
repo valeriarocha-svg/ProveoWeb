@@ -68,6 +68,7 @@ test('[HU 20] obtenerMensajes marca automáticamente como leídos los mensajes p
           id: 'msg-1',
           emisor_id: 'prov-1',
           contenido: 'Hola, ya voy en camino',
+          client_id: 'cid-1',
           creado_en: '2026-11-09T18:00:00.000Z',
           leido_en: '2026-11-09T18:05:00.000Z',
         },
@@ -136,6 +137,53 @@ test('[HU 21] registra la actividad del usuario y calcula el estado de conexión
     assert.equal(conversaciones[0].contraparte_activa, true);
     assert.equal(conversaciones[1].contraparte_activa, false);
     assert.equal(conversaciones[0].contraparte_ultimo_acceso, '2026-11-09T18:10:00.000Z');
+  } finally {
+    db.query = originalQuery;
+  }
+});
+
+test('[HU 22] enviarMensaje persiste el mensaje en BD y evita duplicados al reconectar usando client_id', async () => {
+  const originalQuery = db.query;
+  const mensajesGuardados = [];
+
+  db.query = async (sql, params) => {
+    if (sql.includes('FROM solicitudes WHERE id = ?')) {
+      return [{ id: 'sol-1', cliente_id: 'cliente-1', proveedor_id: 'prov-1', estado: 'aceptada' }];
+    }
+    if (sql.includes('UPDATE usuarios SET ultimo_acceso')) {
+      return { affectedRows: 1 };
+    }
+    if (sql.includes('FROM mensajes_chat WHERE emisor_id = ? AND client_id = ?')) {
+      const [emisorId, clientId] = params;
+      return mensajesGuardados.filter((m) => m.emisor_id === emisorId && m.client_id === clientId);
+    }
+    if (sql.includes('INSERT INTO mensajes_chat')) {
+      const [id, solicitud_id, emisor_id, contenido, client_id] = params;
+      const nuevo = {
+        id,
+        solicitud_id,
+        emisor_id,
+        contenido,
+        client_id,
+        creado_en: '2026-11-09T19:00:00.000Z',
+        leido_en: null,
+      };
+      mensajesGuardados.push(nuevo);
+      return { affectedRows: 1 };
+    }
+    return [];
+  };
+
+  try {
+    const user = { id: 'cliente-1', rol: 'cliente' };
+    const primero = await chatService.enviarMensaje(user, 'sol-1', '  Mensaje escrito sin red  ', 'client-uuid-123');
+    const reintento = await chatService.enviarMensaje(user, 'sol-1', 'Mensaje escrito sin red', 'client-uuid-123');
+
+    assert.equal(mensajesGuardados.length, 1, 'El mensaje solo debe insertarse una vez aunque se reintente tras reconexión');
+    assert.equal(primero.contenido, 'Mensaje escrito sin red');
+    assert.equal(primero.client_id, 'client-uuid-123');
+    assert.equal(reintento.id, primero.id);
+    assert.equal(reintento.client_id, 'client-uuid-123');
   } finally {
     db.query = originalQuery;
   }
