@@ -158,22 +158,11 @@ test('Google Auth: config, registro, selección de rol, vinculación de cuenta e
     assert.equal(cfg.enabled, true);
     assert.equal(cfg.clientId, 'test-client-id.apps.googleusercontent.com');
 
-    // 2. Nuevo usuario sin rol -> pide selección de rol
-    const noRoleRes = await fetch(`${srv.baseUrl}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: 'token-new-user' }),
-    });
-    const noRole = await noRoleRes.json();
-    assert.equal(noRoleRes.status, 200);
-    assert.equal(noRole.requiresRoleSelection, true);
-    assert.equal(noRole.profile.email, 'nuevo.google@proveo.mx');
-
-    // 3. Registro de nuevo cliente con Google
+    // 2. Nuevo usuario sin rol -> se registra de inmediato como cliente
     const regClientRes = await fetch(`${srv.baseUrl}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: 'token-new-user', rol: 'cliente' }),
+      body: JSON.stringify({ credential: 'token-new-user' }),
     });
     const regClient = await regClientRes.json();
     assert.equal(regClientRes.status, 201);

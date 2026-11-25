@@ -149,7 +149,8 @@ const obtenerConfigGoogle = (req, res) => {
 // Registro e inicio de sesión mediante cuenta de Google (Google Identity Services).
 const autenticarConGoogle = asyncHandler(async (req, res) => {
   const { credential } = req.body;
-  const rol = text(req.body.rol);
+  // Registro inmediato: sin rol indicado, la cuenta nueva es de cliente.
+  const rol = text(req.body.rol) || 'cliente';
 
   const googleProfile = await verifyGoogleIdToken(credential);
 
@@ -182,17 +183,6 @@ const autenticarConGoogle = asyncHandler(async (req, res) => {
       token: crearToken(existingUser),
       user: publicUser(existingUser),
       isNewUser: false,
-    });
-  }
-
-  if (!rol) {
-    return res.status(200).json({
-      requiresRoleSelection: true,
-      profile: {
-        nombre: googleProfile.nombre,
-        email: googleProfile.email,
-        avatarUrl: googleProfile.avatarUrl,
-      },
     });
   }
 
@@ -279,7 +269,6 @@ const solicitarRecuperacion = asyncHandler(async (req, res) => {
     para: email,
     asunto: 'Restablece tu contraseña de Proveo',
     texto: `Hola ${user.nombre}:\n\nUsa este enlace para crear una nueva contraseña (vence en ${RESET_TTL_MINUTES} minutos y solo funciona una vez):\n${enlace}\n\nSi no lo solicitaste, ignora este correo.`,
-    html: `<p>Hola <strong>${user.nombre}</strong>:</p><p>Usa este enlace para crear una nueva contraseña (vence en ${RESET_TTL_MINUTES} minutos y solo funciona una vez):</p><p><a href="${enlace}">${enlace}</a></p><p>Si no lo solicitaste, puedes ignorar este correo.</p>`,
   });
 
   // Sin servidor de correo en desarrollo, el enlace se devuelve para poder completar el flujo.
