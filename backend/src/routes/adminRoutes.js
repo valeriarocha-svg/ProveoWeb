@@ -78,6 +78,7 @@ router.get('/metricas', asyncHandler(async (req, res) => {
 router.get('/usuarios', asyncHandler(async (req, res) => {
   const q = text(req.query.q).slice(0, 100);
   const rol = text(req.query.rol);
+  const estatus = text(req.query.estatus);
   const condiciones = ["u.rol <> 'administrador'"];
   const params = [];
   if (q) {
@@ -87,6 +88,10 @@ router.get('/usuarios', asyncHandler(async (req, res) => {
   if (['cliente', 'proveedor'].includes(rol)) {
     condiciones.push('u.rol = ?');
     params.push(rol);
+  }
+  if (['activo', 'suspendido'].includes(estatus)) {
+    condiciones.push('u.estatus = ?');
+    params.push(estatus);
   }
   res.json(await db.query(
     `SELECT u.id, u.nombre, u.email, u.telefono, u.rol, u.estatus, u.creado_en, u.ultimo_acceso,

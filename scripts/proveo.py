@@ -31,6 +31,7 @@ SQL_FILES = [
     ROOT / "backend/db/migrations/001_zonas_servicios.sql",
     ROOT / "backend/db/migrations/002_datos.sql",
     ROOT / "backend/db/migrations/003_procedimiento.sql",
+    ROOT / "backend/db/migrations/004_google_auth.sql",
 ]
 
 ENV_TEMPLATE = """# Generado por scripts/proveo.py

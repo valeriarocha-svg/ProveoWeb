@@ -18,6 +18,7 @@ services:
       - ./backend/db/migrations/001_zonas_servicios.sql:/docker-entrypoint-initdb.d/001_zonas_servicios.sql
       - ./backend/db/migrations/002_datos.sql:/docker-entrypoint-initdb.d/002_datos.sql
       - ./backend/db/migrations/003_procedimiento.sql:/docker-entrypoint-initdb.d/003_procedimiento.sql
+      - ./backend/db/migrations/004_google_auth.sql:/docker-entrypoint-initdb.d/004_google_auth.sql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD}"]
       interval: 5s

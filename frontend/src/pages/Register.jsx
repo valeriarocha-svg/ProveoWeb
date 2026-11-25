@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Wrench, Briefcase, Eye, EyeOff } from 'lucide-react';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
+import { homeForRole, useAuth } from '../context/AuthContext';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 const Register = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     nombre: '', email: '', telefono: '', password: '', rol: 'cliente'
   });
@@ -19,8 +22,22 @@ const Register = () => {
     try {
       await api.post('/auth/registro', formData);
       navigate('/login', { state: { mensaje: 'Registro exitoso. Inicia sesión para continuar.' } });
-    } catch (error) {
-      setError(error.response?.data?.error || 'No fue posible completar el registro.');
+    } catch (err) {
+      setError(errorMessage(err, 'No fue posible completar el registro.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleRegister = async (credential) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential, rol: formData.rol });
+      login(data.token, data.user);
+      navigate(homeForRole(data.user.rol), { replace: true });
+    } catch (err) {
+      setError(errorMessage(err, 'No fue posible registrarte con Google.'));
     } finally {
       setSubmitting(false);
     }
@@ -44,25 +61,38 @@ const Register = () => {
             <label className="block text-sm font-medium text-gray-700 mb-3">Selecciona tu tipo de cuenta *</label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div
-                onClick={() => setFormData({...formData, rol: 'cliente'})}
+                onClick={() => setFormData({ ...formData, rol: 'cliente' })}
                 className={`cursor-pointer border-2 rounded-lg p-4 flex gap-3 ${formData.rol === 'cliente' ? 'border-blue-600 bg-blue-50' : 'border-gray-200 hover:border-blue-300'}`}
               >
-                <div className={`p-2 rounded-full ${formData.rol === 'cliente' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}><Wrench className="w-5 h-5"/></div>
+                <div className={`p-2 rounded-full ${formData.rol === 'cliente' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}><Wrench className="w-5 h-5" /></div>
                 <div>
                   <h4 className="font-semibold text-gray-900 text-sm">Busco proveedores y servicios</h4>
                 </div>
               </div>
 
               <div
-                onClick={() => setFormData({...formData, rol: 'proveedor'})}
+                onClick={() => setFormData({ ...formData, rol: 'proveedor' })}
                 className={`cursor-pointer border-2 rounded-lg p-4 flex gap-3 ${formData.rol === 'proveedor' ? 'border-blue-600 bg-blue-50' : 'border-gray-200 hover:border-blue-300'}`}
               >
-                <div className={`p-2 rounded-full ${formData.rol === 'proveedor' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}><Briefcase className="w-5 h-5"/></div>
+                <div className={`p-2 rounded-full ${formData.rol === 'proveedor' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}><Briefcase className="w-5 h-5" /></div>
                 <div>
                   <h4 className="font-semibold text-gray-900 text-sm">Ofrezco mis servicios</h4>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="rounded-lg border border-gray-100 bg-gray-50/70 p-4 space-y-2">
+            <p className="text-center text-xs font-medium text-gray-600">
+              Registro rápido como <span className="font-semibold text-blue-700">{formData.rol === 'proveedor' ? 'Proveedor' : 'Cliente'}</span> con tu cuenta de Google
+            </p>
+            <GoogleAuthButton text="signup_with" onCredential={handleGoogleRegister} disabled={submitting} />
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-gray-400">
+            <div className="h-px flex-1 bg-gray-200" />
+            <span>o regístrate con tu correo</span>
+            <div className="h-px flex-1 bg-gray-200" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -115,6 +145,10 @@ const Register = () => {
             {submitting ? 'Registrando...' : 'Completar Registro'}
           </button>
         </form>
+
+        <p className="mt-6 text-center text-sm text-gray-500">
+          ¿Ya tienes cuenta? <Link to="/login" className="font-medium text-blue-600 hover:underline">Inicia sesión</Link>
+        </p>
       </div>
     </div>
   );

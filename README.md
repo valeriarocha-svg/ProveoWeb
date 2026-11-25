@@ -43,7 +43,7 @@ Todas usan la contraseña `Proveo2026!`.
 
 | HU | Dónde se ve |
 | --- | --- |
-| 01 Registro e inicio de sesión | `/register`, `/login`. Contraseña de 10 a 18 caracteres con mayúscula, número y símbolo; correo y teléfono únicos. Cada rol llega a su panel. |
+| 01 Registro e inicio de sesión | `/register`, `/login`. Contraseña de 10 a 18 caracteres con mayúscula, número y símbolo; correo y teléfono únicos; registro e inicio de sesión con cuentas de Google (`GOOGLE_CLIENT_ID`). Cada rol llega a su panel. |
 | 03 Perfil del proveedor | `/perfil`: datos, fotos, categorías y zona de cobertura. Los cambios se ven al instante en el perfil público. |
 | 04 Layout | Barra de navegación por rol, menú móvil y estilos comunes en `index.css`. |
 | 05 Búsqueda por zona | Código postal o selector de zona en el inicio y en `/buscar`; mensaje claro si no hay resultados. |
@@ -56,8 +56,9 @@ Todas usan la contraseña `Proveo2026!`.
 | 16 Máquina de estados | `backend/src/utils/estados.js`; el backend rechaza saltos de flujo y acciones del rol equivocado. |
 | 17 a 20 Chat | `/mensajes`: conversación privada por solicitud aceptada, mensajes guardados en MySQL, bandeja ordenada por actividad y contador de no leídos. Se actualiza cada 4 s (sin WebSockets, para mantenerlo simple). |
 | 23 a 26 Reseñas | Calificar de 1 a 5 estrellas un servicio finalizado; el promedio se recalcula con un disparador de MySQL; desglose en el perfil público y resumen en el panel del proveedor. |
-| 27 y 28 Administración | `/admin`: métricas globales, baja/reactivación de usuarios y ocultar/eliminar reseñas. |
+| 27 y 28 Administración | `/admin`: métricas globales (KPIs, estados, evolución mensual y top proveedores), búsqueda/filtros, baja/reactivación de usuarios y moderación/eliminación de reseñas. |
 | 29 Recuperar contraseña | `/recuperar-password`: enlace de un solo uso que vence en 30 min. Sin servidor SMTP, el enlace se muestra en pantalla y en la consola del backend. |
+| 30 Pruebas integrales E2E | `backend/test/`: pruebas unitarias e integrales de extremo a extremo (Google Auth, HU 27, HU 28, HU 29 y ciclo completo del MVP). Ejecutar con `npm test` en `backend/` o `python scripts/proveo.py test`. |
 
 Las HU 21 (indicador de conexión) y 22 (reconexión automática) se omitieron a propósito: el chat consulta el servidor periódicamente y los mensajes quedan guardados en la base de datos.
 
@@ -79,7 +80,7 @@ pendiente ──proveedor──▶ aceptada ──proveedor──▶ en_proceso 
 
 | Recurso | Endpoints |
 | --- | --- |
-| Autenticación | `POST /auth/registro`, `POST /auth/login`, `GET /auth/me`, `POST /auth/recuperar`, `POST /auth/restablecer` |
+| Autenticación | `POST /auth/registro`, `POST /auth/login`, `GET /auth/google/config`, `POST /auth/google`, `GET /auth/me`, `POST /auth/recuperar`, `POST /auth/restablecer` |
 | Catálogos | `GET /catalogos/zonas`, `GET /catalogos/categorias`, `GET /catalogos/codigos-postales/:cp` |
 | Proveedores | `GET /proveedores/buscar?cp=&zona_id=&categoria_id=&q=&orden=`, `GET /proveedores/:id`, `GET/PUT /proveedores/perfil`, `POST /proveedores/perfil/imagenes`, `GET/POST/PUT/DELETE /proveedores/servicios`, `GET /proveedores/resumen` |
 | Solicitudes | `POST /solicitudes`, `GET /solicitudes`, `GET /solicitudes/:id`, `PATCH /solicitudes/:id/estado`, `POST /solicitudes/:id/resena`, `POST /solicitudes/:id/pago` |
