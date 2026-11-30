@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Wrench, Briefcase, Eye, EyeOff } from 'lucide-react';
 import api from '../services/api';
+import { homeForRole, useAuth } from '../context/AuthContext';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 const Register = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     nombre: '', email: '', telefono: '', password: '', rol: 'cliente'
   });
@@ -21,6 +24,20 @@ const Register = () => {
       navigate('/login', { state: { mensaje: 'Registro exitoso. Inicia sesión para continuar.' } });
     } catch (error) {
       setError(error.response?.data?.error || 'No fue posible completar el registro.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async (credential) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential, rol: formData.rol });
+      login(data.token, data.user);
+      navigate(homeForRole(data.user.rol), { replace: true });
+    } catch (error) {
+      setError(error.response?.data?.error || 'No fue posible registrarte con Google.');
     } finally {
       setSubmitting(false);
     }
@@ -63,6 +80,13 @@ const Register = () => {
                 </div>
               </div>
             </div>
+          </div>
+
+          <GoogleAuthButton text="signup_with" onCredential={handleGoogle} disabled={submitting} />
+          <div className="flex items-center gap-3 text-xs text-gray-400">
+            <div className="h-px flex-1 bg-gray-200" />
+            <span>o regístrate con tu correo</span>
+            <div className="h-px flex-1 bg-gray-200" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

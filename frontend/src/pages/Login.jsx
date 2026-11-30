@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import api, { errorMessage } from '../services/api';
 import { homeForRole, useAuth } from '../context/AuthContext';
 import { Alert } from '../components/ui';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 // HU 01: el rol se obtiene de la cuenta y cada usuario llega a su panel.
 const Login = () => {
@@ -26,6 +27,20 @@ const Login = () => {
       navigate(destino, { replace: true });
     } catch (err) {
       setError(errorMessage(err, 'No fue posible iniciar sesión.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async (credential) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential });
+      login(data.token, data.user);
+      navigate(homeForRole(data.user.rol), { replace: true });
+    } catch (err) {
+      setError(errorMessage(err, 'No fue posible iniciar sesión con Google.'));
     } finally {
       setSubmitting(false);
     }
@@ -59,6 +74,13 @@ const Login = () => {
           </div>
           <button type="submit" disabled={submitting} className="btn-primary w-full">{submitting ? 'Ingresando...' : 'Continuar'}</button>
         </form>
+
+        <div className="my-5 flex items-center gap-3 text-xs text-gray-400">
+          <div className="h-px flex-1 bg-gray-200" />
+          <span>o</span>
+          <div className="h-px flex-1 bg-gray-200" />
+        </div>
+        <GoogleAuthButton text="signin_with" onCredential={handleGoogle} disabled={submitting} />
 
         <p className="mt-6 text-center text-sm text-gray-500">
           ¿No tienes cuenta? <Link to="/register" className="font-medium text-blue-600 hover:underline">Regístrate gratis</Link>
