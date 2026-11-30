@@ -16,7 +16,9 @@ router.get('/:solicitudId/mensajes', asyncHandler(async (req, res) => {
 }));
 
 router.post('/:solicitudId/mensajes', asyncHandler(async (req, res) => {
-  res.status(201).json(await chatService.enviarMensaje(req.user, req.params.solicitudId, req.body.contenido));
+  res.status(201).json(
+    await chatService.enviarMensaje(req.user, req.params.solicitudId, req.body.contenido, req.body.client_id)
+  );
 }));
 
 module.exports = router;
