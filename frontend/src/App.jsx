@@ -16,6 +16,7 @@ import ProfileEdit from './pages/ProfileEdit';
 import Historial from './pages/Historial';
 import Mensajes from './pages/Mensajes';
 import Admin from './pages/Admin';
+import Privacidad from './pages/Privacidad';
 
 const NotFound = () => (
   <div className="page text-center">
@@ -48,11 +49,13 @@ function App() {
                 <Route path="/mensajes/:solicitudId" element={<ProtectedRoute roles={ClienteYProveedor}><Mensajes /></ProtectedRoute>} />
                 <Route path="/perfil" element={<ProtectedRoute roles={['proveedor']}><ProfileEdit /></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute roles={['administrador']}><Admin /></ProtectedRoute>} />
+                <Route path="/privacidad" element={<Privacidad />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>
             <footer className="border-t bg-white py-6 text-center text-sm text-gray-500">
-              © {new Date().getFullYear()} Proveo · Proyecto escolar
+              © {new Date().getFullYear()} Proveo · Proyecto escolar ·{' '}
+              <Link to="/privacidad" className="hover:text-blue-700 hover:underline">Política de privacidad</Link>
             </footer>
           </div>
         </ToastProvider>
