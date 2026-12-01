@@ -6,6 +6,11 @@ const { normalizeMexicanPhone } = require('../utils/mexicanPhone');
 const { validatePassword, PASSWORD_RULE_MESSAGE } = require('../utils/passwordPolicy');
 const { HttpError, asyncHandler, isDuplicate, text } = require('../utils/http');
 const { enviarCorreo, correoConfigurado } = require('../services/correoService');
+const {
+  getGoogleClientId,
+  isGoogleAuthConfigured,
+  verifyGoogleIdToken,
+} = require('../services/googleAuthService');
 
 const RESET_TTL_MINUTES = 30;
 
@@ -112,7 +117,13 @@ const iniciarSesion = asyncHandler(async (req, res) => {
     [email]
   );
 
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+  if (!user) {
+    throw new HttpError(401, 'Correo o contraseña incorrectos.');
+  }
+  if (!user.password_hash) {
+    throw new HttpError(401, 'Esta cuenta usa inicio de sesión con Google. Ingresa con Google o solicita restablecer tu contraseña.');
+  }
+  if (!(await bcrypt.compare(password, user.password_hash))) {
     throw new HttpError(401, 'Correo o contraseña incorrectos.');
   }
   if (user.estatus !== 'activo') {
@@ -124,6 +135,93 @@ const iniciarSesion = asyncHandler(async (req, res) => {
   return res.status(200).json({
     token: crearToken(user),
     user: publicUser(user),
+  });
+});
+
+const obtenerConfigGoogle = (req, res) => {
+  const clientId = getGoogleClientId();
+  return res.status(200).json({
+    enabled: isGoogleAuthConfigured(),
+    clientId: clientId || null,
+  });
+};
+
+// Registro e inicio de sesión mediante cuenta de Google (Google Identity Services).
+const autenticarConGoogle = asyncHandler(async (req, res) => {
+  const { credential } = req.body;
+  // Registro inmediato: sin rol indicado, la cuenta nueva es de cliente.
+  const rol = text(req.body.rol) || 'cliente';
+
+  const googleProfile = await verifyGoogleIdToken(credential);
+
+  const [existingUser] = await db.query(
+    `SELECT id, nombre, email, rol, estatus, google_id, auth_provider, avatar_url
+     FROM usuarios
+     WHERE google_id = ? OR email = ?
+     LIMIT 1`,
+    [googleProfile.googleId, googleProfile.email]
+  );
+
+  if (existingUser) {
+    if (existingUser.estatus !== 'activo') {
+      throw new HttpError(403, 'Tu cuenta fue suspendida. Escríbenos a soporte@proveo.mx para más información.');
+    }
+
+    if (!existingUser.google_id) {
+      await db.query(
+        'UPDATE usuarios SET google_id = ?, avatar_url = COALESCE(avatar_url, ?), ultimo_acceso = NOW() WHERE id = ?',
+        [googleProfile.googleId, googleProfile.avatarUrl, existingUser.id]
+      );
+    } else {
+      await db.query(
+        'UPDATE usuarios SET avatar_url = COALESCE(avatar_url, ?), ultimo_acceso = NOW() WHERE id = ?',
+        [googleProfile.avatarUrl, existingUser.id]
+      );
+    }
+
+    return res.status(200).json({
+      token: crearToken(existingUser),
+      user: publicUser(existingUser),
+      isNewUser: false,
+    });
+  }
+
+  if (!['cliente', 'proveedor'].includes(rol)) {
+    throw new HttpError(400, 'El tipo de cuenta debe ser cliente o proveedor.');
+  }
+
+  const newUser = {
+    id: crypto.randomUUID(),
+    nombre: googleProfile.nombre,
+    email: googleProfile.email,
+    rol,
+  };
+
+  try {
+    await db.transaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO usuarios (id, nombre, email, telefono, password_hash, google_id, auth_provider, avatar_url, rol, ultimo_acceso)
+         VALUES (?, ?, ?, NULL, NULL, ?, 'google', ?, ?, NOW())`,
+        [newUser.id, newUser.nombre, newUser.email, googleProfile.googleId, googleProfile.avatarUrl, rol]
+      );
+      if (rol === 'proveedor') {
+        await tx.query(
+          'INSERT INTO perfiles_proveedor (usuario_id, foto_perfil_url, fotos_trabajo) VALUES (?, ?, JSON_ARRAY())',
+          [newUser.id, googleProfile.avatarUrl]
+        );
+      }
+    });
+  } catch (error) {
+    if (isDuplicate(error, 'uq_usuarios_email') || isDuplicate(error, 'uq_usuarios_google_id')) {
+      throw new HttpError(409, 'Ya existe una cuenta vinculada a este correo de Google.');
+    }
+    throw error;
+  }
+
+  return res.status(201).json({
+    token: crearToken(newUser),
+    user: publicUser(newUser),
+    isNewUser: true,
   });
 });
 
@@ -212,6 +310,8 @@ const restablecerPassword = asyncHandler(async (req, res) => {
 module.exports = {
   registrar,
   iniciarSesion,
+  obtenerConfigGoogle,
+  autenticarConGoogle,
   obtenerSesion,
   solicitarRecuperacion,
   restablecerPassword,

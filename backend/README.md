@@ -13,15 +13,15 @@ Los scripts de `db/` se ejecutan en este orden (Docker los carga solo la primera
 1. `init.sql`: juego de caracteres utf8mb4.
 2. `migrations/001_esquema.sql`: tablas.
 3. `migrations/001_zonas_servicios.sql`: zonas (alcaldías de la CDMX), códigos postales y categorías.
-4. `migrations/002_datos.sql`: usuarios, solicitudes, reseñas y pagos de demostración.
+4. `migrations/002_datos.sql`: usuarios, solicitudes y reseñas de demostración.
 5. `migrations/003_procedimiento.sql`: procedimiento `recalcular_calificacion` y disparadores que actualizan el promedio de cada proveedor al crear, ocultar o borrar reseñas.
 
 ## Estructura
 
 - `src/routes/`: rutas por recurso. Las más pequeñas incluyen su lógica directamente.
 - `src/controllers/` y `src/repositories/`: autenticación y proveedores.
-- `src/services/`: solicitudes (máquina de estados, reseñas y pagos), chat, notificaciones y correo.
-- `src/utils/`: reglas puras (estados, contraseñas, teléfonos, métodos de pago) con pruebas en `test/`.
+- `src/services/`: solicitudes (máquina de estados y reseñas), chat, notificaciones y correo.
+- `src/utils/`: reglas puras (estados, contraseñas, teléfonos) con pruebas en `test/`.
 
 Las imágenes subidas se guardan en `uploads/` (excluido de Git).
 

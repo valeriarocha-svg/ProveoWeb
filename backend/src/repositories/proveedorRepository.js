@@ -241,7 +241,7 @@ const contarCategoriasExistentes = async (ids) => {
 };
 
 const obtenerResumen = async (proveedorId) => {
-  const [[perfil], porEstado, [pagos], resenas] = await Promise.all([
+  const [[perfil], porEstado, resenas] = await Promise.all([
     db.query(
       `SELECT promedio_calificacion, total_resenas, tipo_servicio, zona_id
        FROM perfiles_proveedor WHERE usuario_id = ?`,
@@ -249,13 +249,6 @@ const obtenerResumen = async (proveedorId) => {
     ),
     db.query(
       'SELECT estado, COUNT(*) AS total FROM solicitudes WHERE proveedor_id = ? GROUP BY estado',
-      [proveedorId]
-    ),
-    db.query(
-      `SELECT COALESCE(SUM(pg.monto), 0) AS ingresos, COUNT(*) AS pagos
-       FROM pagos pg
-       JOIN solicitudes s ON s.id = pg.solicitud_id
-       WHERE s.proveedor_id = ? AND pg.estado = 'aprobado'`,
       [proveedorId]
     ),
     obtenerResenas(proveedorId, { limite: 10 }),
@@ -272,8 +265,6 @@ const obtenerResumen = async (proveedorId) => {
     perfil_completo: Boolean(perfil?.tipo_servicio && perfil?.zona_id),
     solicitudes,
     tasa_aceptacion: respondidas ? Math.round((aceptadas / respondidas) * 100) : null,
-    ingresos: Number(pagos.ingresos),
-    pagos_recibidos: Number(pagos.pagos),
     resenas,
   };
 };

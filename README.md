@@ -35,7 +35,7 @@ Todas usan la contraseña `Proveo2026!`.
 
 | Rol | Correo |
 | --- | --- |
-| Cliente | `cliente@proveo.mx` (tiene solicitudes en todos los estados y una tarjeta guardada) |
+| Cliente | `cliente@proveo.mx` (tiene solicitudes en todos los estados) |
 | Proveedor | `proveedor@proveo.mx` (Plomería Pérez, con una solicitud pendiente) |
 | Administrador | `admin@proveo.mx` |
 
@@ -52,20 +52,12 @@ Todas usan la contraseña `Proveo2026!`.
 | 08 Catálogo de servicios | Sección "Catálogo de servicios" en `/perfil` (agregar, editar, eliminar; precio o cotizable). |
 | 09 a 14 Solicitudes | `/panel`: envío con fecha y descripción, estado inicial Pendiente, aceptar/rechazar, en proceso, finalizada y cancelación (solo si está pendiente). |
 | 10 Notificaciones | Campana en la barra (se actualiza cada 20 s). |
-| 15 Historial | `/historial` con detalle: fechas, costo, contraparte, línea de tiempo y pagos. |
+| 15 Historial | `/historial` con detalle: fechas, costo acordado, contraparte y línea de tiempo. |
 | 16 Máquina de estados | `backend/src/utils/estados.js`; el backend rechaza saltos de flujo y acciones del rol equivocado. |
-| 17 a 20 Chat | `/mensajes`: conversación privada por solicitud aceptada, mensajes guardados en MySQL, bandeja ordenada por actividad y contador de no leídos. Se actualiza cada 4 s (sin WebSockets, para mantenerlo simple). |
+| 17 a 22 Chat avanzado y sincronización | `/mensajes`: conversación privada por solicitud aceptada, mensajes persistidos en MySQL (`mensajes_chat`), bandeja ordenada por actividad, contador de no leídos y marcado automático al abrir la conversación (HU 20), indicador visual de actividad/conexión en línea de la contraparte (HU 21) y reconexión automática con cola local e idempotencia por `client_id` para no perder mensajes escritos ante cortes de red (HU 22). |
 | 23 a 26 Reseñas | Calificar de 1 a 5 estrellas un servicio finalizado; el promedio se recalcula con un disparador de MySQL; desglose en el perfil público y resumen en el panel del proveedor. |
 | 27 y 28 Administración | `/admin`: métricas globales, baja/reactivación de usuarios y ocultar/eliminar reseñas. |
 | 29 Recuperar contraseña | `/recuperar-password`: enlace de un solo uso que vence en 30 min. Sin servidor SMTP, el enlace se muestra en pantalla y en la consola del backend. |
-
-Las HU 21 (indicador de conexión) y 22 (reconexión automática) se omitieron a propósito: el chat consulta el servidor periódicamente y los mensajes quedan guardados en la base de datos.
-
-### Pagos simulados
-
-En `/pagos` el cliente agrega tarjetas (con vista previa, validación Luhn, detección de marca y vencimiento), elige la predeterminada o las elimina. Desde el panel puede pagar el costo acordado de un servicio.
-
-No hay cobros reales. El navegador "tokeniza" la tarjeta y el servidor solo guarda el token, la marca, los últimos 4 dígitos y la vigencia; nunca el número completo ni el CVV. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4000 0000 0000 0002` (rechazada).
 
 ## Máquina de estados de una solicitud
 
@@ -82,10 +74,9 @@ pendiente ──proveedor──▶ aceptada ──proveedor──▶ en_proceso 
 | Autenticación | `POST /auth/registro`, `POST /auth/login`, `GET /auth/me`, `POST /auth/recuperar`, `POST /auth/restablecer` |
 | Catálogos | `GET /catalogos/zonas`, `GET /catalogos/categorias`, `GET /catalogos/codigos-postales/:cp` |
 | Proveedores | `GET /proveedores/buscar?cp=&zona_id=&categoria_id=&q=&orden=`, `GET /proveedores/:id`, `GET/PUT /proveedores/perfil`, `POST /proveedores/perfil/imagenes`, `GET/POST/PUT/DELETE /proveedores/servicios`, `GET /proveedores/resumen` |
-| Solicitudes | `POST /solicitudes`, `GET /solicitudes`, `GET /solicitudes/:id`, `PATCH /solicitudes/:id/estado`, `POST /solicitudes/:id/resena`, `POST /solicitudes/:id/pago` |
+| Solicitudes | `POST /solicitudes`, `GET /solicitudes`, `GET /solicitudes/:id`, `PATCH /solicitudes/:id/estado`, `POST /solicitudes/:id/resena` |
 | Chat | `GET /chats`, `GET/POST /chats/:solicitudId/mensajes` |
 | Notificaciones | `GET /notificaciones`, `POST /notificaciones/leer` |
-| Pagos | `GET/POST /pagos/metodos`, `PATCH /pagos/metodos/:id/predeterminado`, `DELETE /pagos/metodos/:id`, `GET /pagos` |
 | Administración | `GET /admin/metricas`, `GET /admin/usuarios`, `PATCH /admin/usuarios/:id/estatus`, `GET /admin/resenas`, `PATCH/DELETE /admin/resenas/:id` |
 
 Las rutas privadas requieren `Authorization: Bearer <token>`.

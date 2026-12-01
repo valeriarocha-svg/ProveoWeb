@@ -13,7 +13,7 @@ const like = (value) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 
 router.get('/metricas', asyncHandler(async (req, res) => {
   const [
-    [usuarios], [proveedoresActivos], solicitudesPorEstado, [resenas], [pagos], porMes, topProveedores,
+    [usuarios], [proveedoresActivos], solicitudesPorEstado, [resenas], porMes, topProveedores,
   ] = await Promise.all([
     db.query(
       `SELECT COUNT(*) AS total,
@@ -34,7 +34,6 @@ router.get('/metricas', asyncHandler(async (req, res) => {
               COALESCE(ROUND(AVG(IF(visible, calificacion, NULL)), 2), 0) AS promedio
        FROM resenas`
     ),
-    db.query("SELECT COUNT(*) AS total, COALESCE(SUM(monto), 0) AS monto FROM pagos WHERE estado = 'aprobado'"),
     db.query(
       `SELECT DATE_FORMAT(creado_en, '%Y-%m') AS mes, COUNT(*) AS solicitudes,
               SUM(estado = 'finalizada') AS finalizadas
@@ -69,7 +68,6 @@ router.get('/metricas', asyncHandler(async (req, res) => {
     proveedores_activos: Number(proveedoresActivos.total),
     solicitudes: { total: Object.values(solicitudes).reduce((a, b) => a + b, 0), por_estado: solicitudes },
     resenas: { total: Number(resenas.total), ocultas: Number(resenas.ocultas || 0), promedio: Number(resenas.promedio) },
-    pagos: { total: Number(pagos.total), monto: Number(pagos.monto) },
     por_mes: porMes.map((row) => ({ mes: row.mes, solicitudes: Number(row.solicitudes), finalizadas: Number(row.finalizadas) })),
     top_proveedores: topProveedores.map((row) => ({ ...row, finalizados: Number(row.finalizados || 0) })),
   });
@@ -78,6 +76,7 @@ router.get('/metricas', asyncHandler(async (req, res) => {
 router.get('/usuarios', asyncHandler(async (req, res) => {
   const q = text(req.query.q).slice(0, 100);
   const rol = text(req.query.rol);
+  const estatus = text(req.query.estatus);
   const condiciones = ["u.rol <> 'administrador'"];
   const params = [];
   if (q) {
@@ -87,6 +86,10 @@ router.get('/usuarios', asyncHandler(async (req, res) => {
   if (['cliente', 'proveedor'].includes(rol)) {
     condiciones.push('u.rol = ?');
     params.push(rol);
+  }
+  if (['activo', 'suspendido'].includes(estatus)) {
+    condiciones.push('u.estatus = ?');
+    params.push(estatus);
   }
   res.json(await db.query(
     `SELECT u.id, u.nombre, u.email, u.telefono, u.rol, u.estatus, u.creado_en, u.ultimo_acceso,

@@ -7,7 +7,7 @@ import { usePolling } from './ui';
 import { timeAgo } from '../utils/format';
 
 const LINKS = {
-  cliente: [['/buscar', 'Buscar'], ['/panel', 'Mis solicitudes'], ['/mensajes', 'Mensajes'], ['/historial', 'Historial'], ['/pagos', 'Pagos']],
+  cliente: [['/buscar', 'Buscar'], ['/panel', 'Mis solicitudes'], ['/mensajes', 'Mensajes'], ['/historial', 'Historial']],
   proveedor: [['/panel', 'Panel'], ['/perfil', 'Mi perfil'], ['/mensajes', 'Mensajes'], ['/historial', 'Historial']],
   administrador: [['/admin', 'Administración']],
 };

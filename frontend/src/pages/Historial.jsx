@@ -75,14 +75,6 @@ const Historial = () => {
                 ))}
               </ol>
             </div>
-            {detalle.pagos.length > 0 && (
-              <div>
-                <h3 className="font-semibold">Pagos</h3>
-                {detalle.pagos.map((p) => (
-                  <p key={p.id}>{formatMoney(p.monto)} · {p.estado} · {p.marca} •••• {p.ultimos4} · ref. {p.referencia}</p>
-                ))}
-              </div>
-            )}
             {detalle.resena && <p><strong>Reseña:</strong> {detalle.resena.calificacion}★ {detalle.resena.comentario}</p>}
           </div>
         )}
