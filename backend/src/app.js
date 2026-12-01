@@ -7,7 +7,6 @@ const catalogoRoutes = require('./routes/catalogoRoutes');
 const solicitudRoutes = require('./routes/solicitudRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const notificacionRoutes = require('./routes/notificacionRoutes');
-const pagoRoutes = require('./routes/pagoRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { uploadsPath } = require('./middlewares/profileImageUpload');
 
@@ -31,7 +30,6 @@ const createApp = () => {
   app.use('/api/v1/solicitudes', solicitudRoutes);
   app.use('/api/v1/chats', chatRoutes);
   app.use('/api/v1/notificaciones', notificacionRoutes);
-  app.use('/api/v1/pagos', pagoRoutes);
   app.use('/api/v1/admin', adminRoutes);
 
   app.use('/api', (req, res) => {

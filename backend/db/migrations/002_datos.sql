@@ -160,14 +160,6 @@ INSERT INTO mensajes_chat (id, solicitud_id, emisor_id, contenido, creado_en, le
   ('f1000000-0000-4000-8000-000000000005', 'd1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000001',
    '¡Gracias! Aquí te espero.', NOW() - INTERVAL 170 MINUTE, NULL);
 
--- Pagos simulados ------------------------------------------------------------
-INSERT INTO metodos_pago (id, usuario_id, token, marca, ultimos4, titular, exp_mes, exp_anio, predeterminado) VALUES
-  ('91000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000001', 'tok_sim_demo_visa', 'visa', '4242', 'ANA LOPEZ', 12, YEAR(CURDATE()) + 3, TRUE);
-
-INSERT INTO pagos (id, solicitud_id, cliente_id, metodo_pago_id, monto, estado, referencia, marca, ultimos4, mensaje, creado_en) VALUES
-  ('92000000-0000-4000-8000-000000000001', 'd1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000001',
-   '91000000-0000-4000-8000-000000000001', 650.00, 'aprobado', 'PRV-DEMO-0001', 'visa', '4242', 'Pago aprobado', NOW() - INTERVAL 19 DAY);
-
 INSERT INTO notificaciones (usuario_id, tipo, titulo, mensaje, enlace, leida, creado_en) VALUES
   ('b1000000-0000-4000-8000-000000000001', 'solicitud_nueva', 'Nueva solicitud', 'Carlos Méndez solicitó: Gotea la llave del lavabo.', '/panel', FALSE, NOW() - INTERVAL 5 HOUR),
   ('b1000000-0000-4000-8000-000000000004', 'solicitud_nueva', 'Nueva solicitud', 'Ana López solicitó: Limpieza profunda antes de una mudanza.', '/panel', FALSE, NOW() - INTERVAL 1 DAY),

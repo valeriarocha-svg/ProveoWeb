@@ -27,10 +27,4 @@ router.post('/:id/resena', permitirRoles('cliente'), asyncHandler(async (req, re
   res.status(201).json(await solicitudService.crearResena(req.user, req.params.id, req.body));
 }));
 
-router.post('/:id/pago', permitirRoles('cliente'), asyncHandler(async (req, res) => {
-  const pago = await solicitudService.pagar(req.user, req.params.id, req.body);
-  if (pago.estado === 'rechazado') return res.status(402).json({ error: pago.mensaje, pago });
-  return res.status(201).json(pago);
-}));
-
 module.exports = router;

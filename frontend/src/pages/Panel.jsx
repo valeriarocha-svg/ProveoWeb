@@ -5,7 +5,7 @@ import api, { errorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Alert, Empty, EstadoBadge, Loading, Modal, RatingBreakdown, StarRating, usePolling } from '../components/ui';
-import { EstadoForm, PagoForm, ResenaForm } from '../components/SolicitudModals';
+import { EstadoForm, ResenaForm } from '../components/SolicitudModals';
 import { ACCIONES } from '../utils/estados';
 import { formatDate, formatMoney, timeAgo } from '../utils/format';
 
@@ -40,7 +40,6 @@ const SolicitudCard = ({ s, esCliente, onAccion }) => (
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-600">
       <span className="flex items-center gap-1"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatDate(s.fecha_servicio)}</span>
       {s.costo_acordado != null && <span>Costo: <strong>{formatMoney(s.costo_acordado)}</strong></span>}
-      {s.pagada && <span className="badge bg-green-100 text-green-800">Pagado</span>}
       {s.calificacion && <StarRating value={s.calificacion} />}
       {!esCliente && s.cliente_telefono && <span>Tel. {s.cliente_telefono}</span>}
       {s.direccion && !esCliente && <span>{s.direccion}</span>}
@@ -53,7 +52,6 @@ const SolicitudCard = ({ s, esCliente, onAccion }) => (
           {ACCIONES[estado].label}
         </button>
       ))}
-      {s.puede_pagar && <button type="button" onClick={() => onAccion(s, 'pagar')} className="btn-primary btn-sm">Pagar {formatMoney(s.costo_acordado)}</button>}
       {s.puede_resenar && <button type="button" onClick={() => onAccion(s, 'resenar')} className="btn-primary btn-sm">Calificar servicio</button>}
       {s.chat_habilitado && (
         <Link to={`/mensajes/${s.id}`} className="btn-secondary btn-sm">
@@ -74,7 +72,7 @@ const ResumenProveedor = ({ resumen }) => (
         ['Calificación', Number(resumen.promedio_calificacion).toFixed(1)],
         ['Reseñas', resumen.total_resenas],
         ['Servicios finalizados', resumen.solicitudes.finalizada],
-        ['Ingresos en línea', formatMoney(resumen.ingresos)],
+        ['Tasa de aceptación', resumen.tasa_aceptacion != null ? `${resumen.tasa_aceptacion}%` : '—'],
       ].map(([label, value]) => (
         <div key={label} className="card p-4">
           <p className="text-xs text-gray-500">{label}</p>
@@ -114,7 +112,7 @@ const Panel = () => {
   usePolling(load, 15000);
 
   const onAccion = async (solicitud, accion) => {
-    if (CON_FORMULARIO.includes(accion) || accion === 'pagar' || accion === 'resenar') {
+    if (CON_FORMULARIO.includes(accion) || accion === 'resenar') {
       setModal({ solicitud, accion });
       return;
     }
@@ -136,7 +134,7 @@ const Panel = () => {
   };
 
   const titulosModal = {
-    pagar: 'Pagar servicio', resenar: 'Calificar servicio', aceptada: 'Aceptar solicitud',
+    resenar: 'Calificar servicio', aceptada: 'Aceptar solicitud',
     rechazada: 'Rechazar solicitud', finalizada: 'Finalizar servicio', cancelada: 'Cancelar solicitud',
   };
 
@@ -179,7 +177,6 @@ const Panel = () => {
       </div>
 
       <Modal open={Boolean(modal)} onClose={() => cerrarModal()} title={modal ? titulosModal[modal.accion] : ''}>
-        {modal?.accion === 'pagar' && <PagoForm solicitud={modal.solicitud} onDone={cerrarModal} />}
         {modal?.accion === 'resenar' && <ResenaForm solicitud={modal.solicitud} onDone={cerrarModal} />}
         {modal && CON_FORMULARIO.includes(modal.accion) && <EstadoForm solicitud={modal.solicitud} estado={modal.accion} onDone={cerrarModal} />}
       </Modal>

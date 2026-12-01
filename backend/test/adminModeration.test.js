@@ -68,9 +68,6 @@ test('HU 27 y HU 28: métricas globales, control de acceso, baja/reactivación d
       const promedio = visibles.length ? visibles.reduce((s, r) => s + r.calificacion, 0) / visibles.length : 0;
       return [{ total: resenas.length, ocultas: resenas.length - visibles.length, promedio }];
     }
-    if (sql.includes("FROM pagos WHERE estado = 'aprobado'")) {
-      return [{ total: 4, monto: 3200 }];
-    }
     if (sql.includes("DATE_FORMAT(creado_en, '%Y-%m') AS mes")) {
       return [{ mes: '2026-11', solicitudes: 7, finalizadas: 5 }];
     }
@@ -169,7 +166,6 @@ test('HU 27 y HU 28: métricas globales, control de acceso, baja/reactivación d
     assert.equal(metricas.proveedores_activos, 1);
     assert.equal(metricas.solicitudes.total, 7);
     assert.equal(metricas.solicitudes.por_estado.finalizada, 5);
-    assert.equal(metricas.pagos.monto, 3200);
     assert.equal(metricas.por_mes.length, 1);
     assert.equal(metricas.top_proveedores[0].nombre, 'Plomería Pérez');
 

@@ -18,7 +18,7 @@ const startServer = async () => {
 
 // HU 30: Prueba integral de extremo a extremo del flujo completo del MVP:
 // Ping -> Registro Cliente & Proveedor -> Login -> Solicitud -> Máquina de estados ->
-// Chat -> Finalización -> Pago simulado -> Reseña -> Verificación de notificaciones.
+// Chat -> Finalización -> Reseña -> Verificación de notificaciones.
 test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () => {
   const originalJwtSecret = process.env.JWT_SECRET;
   const originalQuery = db.query;
@@ -34,8 +34,6 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
     notificaciones: [],
     mensajes: [],
     resenas: [],
-    metodosPago: [],
-    pagos: [],
   };
 
   const handleQuery = async (sql, params = []) => {
@@ -156,7 +154,6 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
       const up = state.usuarios.find((u) => u.id === s.proveedor_id);
       const p = state.perfiles.find((x) => x.usuario_id === s.proveedor_id);
       const resena = state.resenas.find((r) => r.solicitud_id === s.id);
-      const pagada = state.pagos.some((pg) => pg.solicitud_id === s.id && pg.estado === 'aprobado');
       const unread = state.mensajes.filter((m) => m.solicitud_id === s.id && m.emisor_id !== viewerId && !m.leido_en).length;
       return [{
         ...s,
@@ -168,7 +165,6 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
         foto_perfil_url: p?.foto_perfil_url || null,
         proveedor_telefono: p?.telefono || null,
         calificacion: resena ? resena.calificacion : null,
-        pagada: pagada ? 1 : 0,
         mensajes_no_leidos: unread,
       }];
     }
@@ -183,9 +179,6 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
     if (q.includes('SELECT calificacion, comentario, creado_en, visible FROM resenas WHERE solicitud_id = ?')) {
       const r = state.resenas.find((x) => x.solicitud_id === params[0]);
       return r ? [r] : [];
-    }
-    if (q.includes('FROM pagos WHERE solicitud_id = ? ORDER BY creado_en DESC')) {
-      return state.pagos.filter((pg) => pg.solicitud_id === params[0]);
     }
     if (q.startsWith('UPDATE solicitudes SET estado = ?')) {
       const s = state.solicitudes.find((x) => x.id === params[3]);
@@ -224,59 +217,6 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
     }
     if (q.includes('FROM mensajes_chat WHERE solicitud_id = ?')) {
       return state.mensajes.filter((m) => m.solicitud_id === params[0]);
-    }
-
-    // Métodos de pago y pagos
-    if (q.includes('SELECT id FROM metodos_pago WHERE usuario_id = ?')) {
-      return state.metodosPago.filter((m) => m.usuario_id === params[0]).map((m) => ({ id: m.id }));
-    }
-    if (q.includes('UPDATE metodos_pago SET predeterminado = FALSE WHERE usuario_id = ?')) {
-      state.metodosPago.forEach((m) => { if (m.usuario_id === params[0]) m.predeterminado = false; });
-      return { affectedRows: 1 };
-    }
-    if (q.includes('SELECT COUNT(*) AS total FROM metodos_pago WHERE usuario_id = ?')) {
-      return [{ total: state.metodosPago.filter((m) => m.usuario_id === params[0]).length }];
-    }
-    if (q.startsWith('INSERT INTO metodos_pago')) {
-      state.metodosPago.push({
-        id: params[0],
-        usuario_id: params[1],
-        token: params[2],
-        marca: params[3],
-        ultimos4: params[4],
-        titular: params[5],
-        exp_mes: params[6],
-        exp_anio: params[7],
-        predeterminado: Boolean(params[8]),
-      });
-      return { affectedRows: 1 };
-    }
-    if (q.includes("SELECT id FROM pagos WHERE solicitud_id = ? AND estado = 'aprobado'")) {
-      const found = state.pagos.find((pg) => pg.solicitud_id === params[0] && pg.estado === 'aprobado');
-      return found ? [{ id: found.id }] : [];
-    }
-    if (q.includes('SELECT id, marca, ultimos4, titular, exp_mes, exp_anio, predeterminado, creado_en FROM metodos_pago')) {
-      return state.metodosPago.filter((m) => m.usuario_id === params[0]);
-    }
-    if (q.includes('SELECT id, token, marca, ultimos4 FROM metodos_pago WHERE id = ? AND usuario_id = ?')) {
-      const found = state.metodosPago.find((m) => m.id === params[0] && m.usuario_id === params[1]);
-      return found ? [found] : [];
-    }
-    if (q.startsWith('INSERT INTO pagos')) {
-      state.pagos.push({
-        id: params[0],
-        solicitud_id: params[1],
-        cliente_id: params[2],
-        metodo_pago_id: params[3],
-        monto: params[4],
-        estado: params[5],
-        referencia: params[6],
-        marca: params[7],
-        ultimos4: params[8],
-        mensaje: params[9],
-        creado_en: new Date().toISOString(),
-      });
-      return { affectedRows: 1 };
     }
 
     // Reseñas
@@ -435,33 +375,7 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
     });
     assert.equal(finished.status, 200);
 
-    // 8. Cliente registra tarjeta tokenizada y paga el servicio
-    const cardRes = await fetch(`${srv.baseUrl}/pagos/metodos`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${clienteToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token: 'tok_sim_visa_4242_e2e_test',
-        marca: 'visa',
-        ultimos4: '4242',
-        titular: 'Sofía Cliente',
-        exp_mes: 12,
-        exp_anio: new Date().getFullYear() + 2,
-      }),
-    });
-    assert.equal(cardRes.status, 201);
-    const [card] = await cardRes.json();
-
-    const payRes = await fetch(`${srv.baseUrl}/solicitudes/${solicitud.id}/pago`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${clienteToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ metodo_pago_id: card.id }),
-    });
-    assert.equal(payRes.status, 201);
-    const pago = await payRes.json();
-    assert.equal(pago.estado, 'aprobado');
-    assert.equal(pago.monto, 650);
-
-    // 9. Cliente califica al proveedor y se recalcula el promedio
+    // 8. Cliente califica al proveedor y se recalcula el promedio
     const revRes = await fetch(`${srv.baseUrl}/solicitudes/${solicitud.id}/resena`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${clienteToken}`, 'Content-Type': 'application/json' },
@@ -472,14 +386,13 @@ test('HU 30: prueba integral de extremo a extremo del MVP de Proveo', async () =
     assert.equal(rev.promedio_calificacion, 5);
     assert.equal(rev.total_resenas, 1);
 
-    // 10. Verificar bitácora de eventos y notificaciones generadas en todo el flujo
+    // 9. Verificar bitácora de eventos y notificaciones generadas en todo el flujo
     const detail = await (await fetch(`${srv.baseUrl}/solicitudes/${solicitud.id}`, {
       headers: { Authorization: `Bearer ${clienteToken}` },
     })).json();
     assert.equal(detail.eventos.length, 4);
-    assert.equal(detail.pagada, true);
     assert.equal(detail.resena.calificacion, 5);
-    assert.ok(state.notificaciones.length >= 5);
+    assert.ok(state.notificaciones.length >= 4);
   } finally {
     await srv.close();
     db.query = originalQuery;

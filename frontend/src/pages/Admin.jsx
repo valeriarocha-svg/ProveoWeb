@@ -4,7 +4,7 @@ import api, { errorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Alert, Empty, Loading, StarRating } from '../components/ui';
 import { ESTADOS } from '../utils/estados';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate } from '../utils/format';
 
 // HU 27: panel general de administración y métricas globales.
 const Metricas = ({ m, onRefresh, refreshing }) => {
@@ -20,12 +20,11 @@ const Metricas = ({ m, onRefresh, refreshing }) => {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           ['Usuarios registrados', m.usuarios.total, `${m.usuarios.clientes} clientes · ${m.usuarios.proveedores} proveedores`],
           ['Proveedores activos', m.proveedores_activos, 'con perfil completo'],
           ['Servicios gestionados', m.solicitudes.total, `${m.solicitudes.por_estado.finalizada} finalizados`],
-          ['Pagos aprobados', formatMoney(m.pagos.monto), `${m.pagos.total} pagos`],
         ].map(([label, value, sub]) => (
           <div key={label} className="card p-4">
             <p className="text-xs text-gray-500">{label}</p>

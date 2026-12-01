@@ -27,8 +27,6 @@ const ETIQUETAS = {
 
 // Estados en los que existe la sala de chat privada (HU 17).
 const ESTADOS_CON_CHAT = ['aceptada', 'en_proceso', 'finalizada'];
-// Estados en los que el cliente puede pagar el costo acordado.
-const ESTADOS_PAGABLES = ['aceptada', 'en_proceso', 'finalizada'];
 
 const validarTransicion = (estadoActual, estadoNuevo, rol) => {
   if (!ESTADOS.includes(estadoNuevo)) {
@@ -64,7 +62,6 @@ module.exports = {
   ESTADOS,
   ETIQUETAS,
   ESTADOS_CON_CHAT,
-  ESTADOS_PAGABLES,
   validarTransicion,
   accionesDisponibles,
 };

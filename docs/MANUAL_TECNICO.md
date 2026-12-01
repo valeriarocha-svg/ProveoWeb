@@ -2,7 +2,7 @@
 
 ## 1. Descripción general y arquitectura
 
-**Proveo** es una aplicación web que conecta a clientes con proveedores de servicios locales (plomería, electricidad, carpintería, etc.) según su zona y código postal, cubriendo el ciclo completo de búsqueda, solicitud, mensajería, pago simulado, reseñas, moderación administrativa y recuperación de acceso.
+**Proveo** es una aplicación web que conecta a clientes con proveedores de servicios locales (plomería, electricidad, carpintería, etc.) según su zona y código postal, cubriendo el ciclo completo de búsqueda, solicitud, mensajería, reseñas, moderación administrativa y recuperación de acceso.
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,7 @@ ProveoWeb/
 │   │   ├── repositories/       # Acceso a datos de proveedores
 │   │   ├── routes/             # Endpoints REST (/api/v1/*)
 │   │   ├── services/           # chatService, correoService, notificacionService, solicitudService
-│   │   └── utils/              # estados, http, metodoPago, mexicanPhone, passwordPolicy
+│   │   └── utils/              # estados, http, mexicanPhone, passwordPolicy
 │   └── test/                   # Pruebas unitarias, de integración y E2E (node:test)
 └── frontend/
     ├── vite.config.js          # Proxy de /api y /uploads hacia el backend
@@ -58,16 +58,16 @@ ProveoWeb/
         ├── context/            # AuthContext, ToastContext
         ├── components/         # Navbar, ProtectedRoute, SearchForm, CatalogoServicios, SolicitudModals, ui
         ├── pages/              # Home, Buscar, ProveedorPerfil, Login, Register, RecuperarPassword,
-        │                       # RestablecerPassword, Panel, Historial, Mensajes, ProfileEdit, MetodosPago, Admin
+        │                       # RestablecerPassword, Panel, Historial, Mensajes, ProfileEdit, Admin
         ├── services/api.js     # Cliente Axios con interceptor de JWT
-        └── utils/              # estados, format, tarjetas
+        └── utils/              # estados, format
 ```
 
 ---
 
 ## 3. Modelo de datos (MySQL 8)
 
-El esquema definido en `backend/db/migrations/001_esquema.sql` consta de **15 tablas**:
+El esquema definido en `backend/db/migrations/001_esquema.sql` consta de **13 tablas**:
 
 | Módulo | Tablas | Descripción |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ El esquema definido en `backend/db/migrations/001_esquema.sql` consta de **15 ta
 | **Proveedores** | `perfiles_proveedor`, `proveedor_categorias`, `servicios` | Perfil comercial, fotos (`JSON`), zona, tarifa aproximada, promedio de calificación y catálogo de servicios. |
 | **Solicitudes y seguimiento** | `solicitudes`, `solicitud_eventos`, `notificaciones` | Solicitudes con máquina de estados, bitácora inmutable de cambios y bandeja de notificaciones. |
 | **Mensajería** | `mensajes_chat` | Conversaciones privadas asociadas a cada solicitud con marca de lectura. |
-| **Reputación y pagos** | `resenas`, `metodos_pago`, `pagos` | Calificaciones moderables (`visible`, `motivo_moderacion`), tarjetas tokenizadas y pagos simulados. |
+| **Reputación** | `resenas` | Calificaciones moderables (`visible`, `motivo_moderacion`). |
 
 ### Lógica en base de datos (`003_procedimiento.sql`)
 
@@ -101,8 +101,7 @@ El esquema definido en `backend/db/migrations/001_esquema.sql` consta de **15 ta
 - `POST /api/v1/auth/restablecer` bloquea el registro con `FOR UPDATE` dentro de una transacción, actualiza `password_hash` y marca `usado_en = NOW()` garantizando un solo uso.
 - Si `SMTP_HOST` está configurado, envía el correo mediante `nodemailer`; en desarrollo sin SMTP registra el enlace en consola y devuelve `enlace_desarrollo` (deshabilitado cuando `NODE_ENV=production`).
 
-### Pagos simulados y subida de imágenes
-- **Tarjetas tokenizadas (`metodoPago.js`):** el backend rechaza cualquier token que parezca un número completo de tarjeta; únicamente persiste el token simulado, marca, últimos 4 dígitos, titular y vigencia. Nunca guarda PAN completo ni CVV.
+### Subida de imágenes
 - **Imágenes (`profileImageUpload.js`):** gestionadas por `multer` en `backend/uploads/` con validación de tipo y tamaño.
 
 ### Máquina de estados de solicitudes (HU 16)
@@ -146,18 +145,13 @@ Todas las rutas privadas requieren el encabezado `Authorization: Bearer <token>`
 | | `GET /proveedores/resumen` | Proveedor | Resumen de métricas y calificaciones propias |
 | **Solicitudes** | `POST /solicitudes` | Cliente | Crear solicitud de servicio |
 | | `GET /solicitudes` | Cliente / Proveedor | Listar solicitudes del usuario |
-| | `GET /solicitudes/:id` | Participantes | Detalle, eventos, estado de pago y reseña |
+| | `GET /solicitudes/:id` | Participantes | Detalle, eventos y reseña |
 | | `PATCH /solicitudes/:id/estado` | Participantes | Transición controlada según máquina de estados |
-| | `POST /solicitudes/:id/pago` | Cliente | Registrar pago simulado de una solicitud |
 | | `POST /solicitudes/:id/resena` | Cliente | Calificar servicio finalizado (1–5 estrellas) |
 | **Chat** | `GET /chats` | Cliente / Proveedor | Bandeja de conversaciones y conteo de no leídos |
 | | `GET / POST /chats/:solicitudId/mensajes` | Participantes | Leer historial (marca leídos) y enviar mensajes |
 | **Notificaciones** | `GET /notificaciones` | Autenticado | Listar notificaciones recientes |
 | | `POST /notificaciones/leer` | Autenticado | Marcar notificaciones como leídas |
-| **Pagos** | `GET / POST /pagos/metodos` | Cliente | Listar y registrar tarjetas tokenizadas |
-| | `PATCH /pagos/metodos/:id/predeterminado` | Cliente | Definir tarjeta predeterminada |
-| | `DELETE /pagos/metodos/:id` | Cliente | Eliminar método de pago |
-| | `GET /pagos` | Cliente / Proveedor | Historial de pagos |
 | **Administración** | `GET /admin/metricas` | Administrador | Métricas globales, evolución mensual y top proveedores (HU 27) |
 | | `GET /admin/usuarios` | Administrador | Listado y filtrado por `q`, `rol`, `estatus` (HU 28) |
 | | `PATCH /admin/usuarios/:id/estatus` | Administrador | Dar de baja (`suspendido`) o reactivar (`activo`) (HU 28) |

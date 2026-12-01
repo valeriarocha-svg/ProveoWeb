@@ -17,7 +17,7 @@ Todas las cuentas de demostración utilizan la contraseña **`Proveo2026!`**.
 
 | Rol | Correo electrónico | Datos incluidos |
 | --- | --- | --- |
-| **Cliente** | `cliente@proveo.mx` | Solicitudes en distintos estados y una tarjeta de prueba guardada |
+| **Cliente** | `cliente@proveo.mx` | Solicitudes en distintos estados |
 | **Proveedor** | `proveedor@proveo.mx` | Perfil de *Plomería Pérez* con catálogo y solicitud pendiente |
 | **Administrador** | `admin@proveo.mx` | Acceso completo al panel `/admin` |
 
@@ -44,21 +44,13 @@ Todas las cuentas de demostración utilizan la contraseña **`Proveo2026!`**.
    - **Cancelar** la solicitud mientras siga en estado *Pendiente*.
    - Seguir sus cambios de estado (*Aceptada*, *En proceso*, *Finalizada* o *Rechazada*).
    - Recibir alertas en la **campana de notificaciones** de la barra superior.
-4. En `/historial` puedes consultar el detalle completo de cada solicitud, línea de tiempo de eventos y pagos asociados.
+4. En `/historial` puedes consultar el detalle completo de cada solicitud, costo acordado y línea de tiempo de eventos.
 
 ### 2.3 Mensajería con el proveedor (`/mensajes`)
 - Una vez que el proveedor acepta la solicitud, se habilita una conversación privada en `/mensajes`.
 - Los mensajes se actualizan automáticamente y el contador indica los mensajes no leídos.
 
-### 2.4 Métodos de pago simulados y pago de servicio (`/pagos`)
-1. Entra a **Métodos de pago** (`/pagos`) para registrar una tarjeta, elegir una predeterminada o eliminarla.
-2. El sistema simula la tokenización en el navegador; nunca cobra dinero real ni guarda el número completo ni el CVV.
-3. **Tarjetas de prueba:**
-   - **Aprobada:** `4242 4242 4242 4242`
-   - **Rechazada:** `4000 0000 0000 0002`
-4. Cuando la solicitud tenga costo acordado y esté lista para liquidarse, realiza el pago desde el detalle en `/panel`.
-
-### 2.5 Calificar un servicio finalizado
+### 2.4 Calificar un servicio finalizado
 - Cuando una solicitud pase a **Finalizada**, aparecerá la opción **Calificar** en `/panel`.
 - Selecciona de **1 a 5 estrellas** y escribe un comentario opcional. La calificación actualiza de inmediato el promedio del proveedor.
 
@@ -87,7 +79,7 @@ El panel administrativo está restringido exclusivamente al rol `administrador` 
 
 ### 4.1 Pestaña Métricas (HU 27)
 Muestra la actividad global de la plataforma en tiempo real, con botón **Actualizar** para recargar los indicadores:
-- **Indicadores principales:** total de usuarios (clientes y proveedores), proveedores activos con perfil completo, servicios gestionados (y finalizados) y monto/cantidad de pagos aprobados.
+- **Indicadores principales:** total de usuarios (clientes y proveedores), proveedores activos con perfil completo y servicios gestionados (y finalizados).
 - **Indicadores operativos:** total de reseñas con promedio global y reseñas ocultas, nuevos usuarios en los últimos 30 días y total de cuentas suspendidas.
 - **Gráficas y tablas:** distribución de solicitudes por estado, evolución mensual de los últimos 6 meses y tabla de **Top proveedores activos**.
 
@@ -127,4 +119,3 @@ Permite moderar el contenido publicado por los clientes:
 | *"Tu cuenta no está activa"* al navegar | Un administrador suspendió tu cuenta; solicita la reactivación desde `/admin`. |
 | Un proveedor no aparece en `/buscar` | Su perfil aún no tiene `tipo_servicio` y `zona` asignados, o su cuenta está suspendida. |
 | El enlace de recuperación marca error | Ya pasaron 30 minutos, ya fue utilizado o se generó un enlace más reciente. Solicita uno nuevo en `/recuperar-password`. |
-| El pago simulado es rechazado | Se utilizó una tarjeta de rechazo (`4000 0000 0000 0002`); prueba con `4242 4242 4242 4242`. |

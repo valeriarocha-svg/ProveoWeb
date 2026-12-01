@@ -15,7 +15,6 @@ import Panel from './pages/Panel';
 import ProfileEdit from './pages/ProfileEdit';
 import Historial from './pages/Historial';
 import Mensajes from './pages/Mensajes';
-import MetodosPago from './pages/MetodosPago';
 import Admin from './pages/Admin';
 
 const NotFound = () => (
@@ -48,7 +47,6 @@ function App() {
                 <Route path="/mensajes" element={<ProtectedRoute roles={ClienteYProveedor}><Mensajes /></ProtectedRoute>} />
                 <Route path="/mensajes/:solicitudId" element={<ProtectedRoute roles={ClienteYProveedor}><Mensajes /></ProtectedRoute>} />
                 <Route path="/perfil" element={<ProtectedRoute roles={['proveedor']}><ProfileEdit /></ProtectedRoute>} />
-                <Route path="/pagos" element={<ProtectedRoute roles={['cliente']}><MetodosPago /></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute roles={['administrador']}><Admin /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>

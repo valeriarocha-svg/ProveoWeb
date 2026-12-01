@@ -26,7 +26,6 @@
 | Archivo de prueba | Historias cubiertas | Casos | Estado |
 | --- | --- | :---: | :---: |
 | `backend/test/estados.test.js` | HU 09–14, HU 16 | 5 | ✅ Aprobada |
-| `backend/test/metodoPago.test.js` | Pagos simulados | 4 | ✅ Aprobada |
 | `backend/test/mexicanPhone.test.js` | HU 01, HU 03 | 4 | ✅ Aprobada |
 | `backend/test/passwordPolicy.test.js` | HU 01, HU 29 | 4 | ✅ Aprobada |
 | `backend/test/providerAuthFlow.test.js` | HU 01, HU 03 | 1 | ✅ Aprobada |
@@ -41,7 +40,7 @@
 
 ### 4.1 Panel de administración y moderación (`adminModeration.test.js` — HU 27 y HU 28)
 1. **Control de acceso estricto:** `GET /api/v1/admin/metricas` responde `401` sin token y `403` para tokens de `cliente` y `proveedor`.
-2. **Métricas globales (HU 27):** el administrador obtiene totales de usuarios, proveedores activos, solicitudes por estado, pagos aprobados (`$3,200`), serie mensual (`por_mes`) y `top_proveedores`.
+2. **Métricas globales (HU 27):** el administrador obtiene totales de usuarios, proveedores activos, solicitudes por estado, serie mensual (`por_mes`) y `top_proveedores`.
 3. **Filtrado de usuarios (HU 28):** `GET /api/v1/admin/usuarios` filtra correctamente por `rol` y `estatus`.
 4. **Protección de administradores:** intentar suspender una cuenta con rol `administrador` es rechazado con `403`.
 5. **Baja inmediata con revocación de sesión:** suspender un cliente con motivo devuelve `200` y su token JWT previamente emitido falla inmediatamente con `401` al consultar `GET /api/v1/auth/me`.
@@ -67,13 +66,11 @@ Ejecución continua del flujo de negocio de principio a fin:
 4. Validación de seguridad de estados: intento de salto ilegal rechazado y aceptación por el proveedor con costo acordado de `$650`.
 5. Mensajería privada (`POST /api/v1/chats/:id/mensajes` → `201`) y lectura por la contraparte.
 6. Avance de la máquina de estados por el proveedor: `aceptada` → `en_proceso` → `finalizada`.
-7. Registro de tarjeta tokenizada (`POST /api/v1/pagos/metodos` → `201`) y pago aprobado de `$650` (`POST /api/v1/solicitudes/:id/pago` → `201`).
-8. Registro de reseña de 5 estrellas (`POST /api/v1/solicitudes/:id/resena` → `201`) con recálculo de `promedio_calificacion = 5` y `total_resenas = 1`.
-9. Comprobación del detalle final de la solicitud: 4 eventos registrados en bitácora, `pagada = true`, reseña vinculada y al menos 5 notificaciones generadas.
+7. Registro de reseña de 5 estrellas (`POST /api/v1/solicitudes/:id/resena` → `201`) con recálculo de `promedio_calificacion = 5` y `total_resenas = 1`.
+8. Comprobación del detalle final de la solicitud: 4 eventos registrados en bitácora, reseña vinculada y notificaciones generadas.
 
 ### 4.4 Reglas puras y autenticación de proveedor
 - **`estados.test.js` (5/5):** camino feliz del proveedor, cancelación exclusiva del cliente en `pendiente`, rechazo de saltos de estado, rechazo por rol equivocado y listado de acciones disponibles.
-- **`metodoPago.test.js` (4/4):** aceptación de tarjeta tokenizada, rechazo de números completos en lugar de token, rechazo de tarjetas vencidas o marcas inválidas y simulación de rechazo de pasarela.
 - **`mexicanPhone.test.js` (4/4):** normalización de teléfonos de 10 dígitos a `+52`, prefijo opcional, rechazo de formatos inválidos y valor vacío opcional en perfil.
 - **`passwordPolicy.test.js` (4/4):** longitudes límite (10 y 18), rechazo fuera de rango, obligatoriedad de mayúscula/número/símbolo y rechazo de entradas no cadena.
 - **`providerAuthFlow.test.js` (1/1):** registro de proveedor con creación automática de perfil y autenticación posterior.

@@ -2,9 +2,8 @@ const crypto = require('crypto');
 const db = require('../db');
 const { HttpError } = require('../utils/http');
 const {
-  ESTADOS, ESTADOS_CON_CHAT, ESTADOS_PAGABLES, validarTransicion, accionesDisponibles,
+  ESTADOS, ESTADOS_CON_CHAT, validarTransicion, accionesDisponibles,
 } = require('../utils/estados');
-const { procesarCargoSimulado } = require('../utils/metodoPago');
 const { notificar } = require('./notificacionService');
 
 const SELECT_SOLICITUD = `
@@ -14,7 +13,6 @@ const SELECT_SOLICITUD = `
          s.proveedor_id, up.nombre AS proveedor_nombre, p.nombre_negocio, p.foto_perfil_url,
          p.telefono AS proveedor_telefono,
          (SELECT r.calificacion FROM resenas r WHERE r.solicitud_id = s.id) AS calificacion,
-         EXISTS (SELECT 1 FROM pagos pg WHERE pg.solicitud_id = s.id AND pg.estado = 'aprobado') AS pagada,
          (SELECT COUNT(*) FROM mensajes_chat m
           WHERE m.solicitud_id = s.id AND m.emisor_id <> ? AND m.leido_en IS NULL) AS mensajes_no_leidos
   FROM solicitudes s
@@ -27,11 +25,9 @@ const SELECT_SOLICITUD = `
 // no tenga que duplicar las reglas de la máquina de estados.
 const presentar = (solicitud, user) => {
   const esCliente = solicitud.cliente_id === user.id;
-  const pagada = Boolean(solicitud.pagada);
   const contactoVisible = ESTADOS_CON_CHAT.includes(solicitud.estado);
   return {
     ...solicitud,
-    pagada,
     mensajes_no_leidos: Number(solicitud.mensajes_no_leidos),
     // Los teléfonos se comparten solo cuando el proveedor aceptó la solicitud.
     cliente_telefono: contactoVisible ? solicitud.cliente_telefono : null,
@@ -40,7 +36,6 @@ const presentar = (solicitud, user) => {
     acciones: accionesDisponibles(solicitud.estado, esCliente ? 'cliente' : 'proveedor'),
     chat_habilitado: ESTADOS_CON_CHAT.includes(solicitud.estado),
     puede_resenar: esCliente && solicitud.estado === 'finalizada' && solicitud.calificacion == null,
-    puede_pagar: esCliente && !pagada && solicitud.costo_acordado != null && ESTADOS_PAGABLES.includes(solicitud.estado),
   };
 };
 
@@ -168,7 +163,7 @@ const obtenerSolicitud = async (user, solicitudId) => {
     throw new HttpError(403, 'No tienes acceso a esta solicitud.');
   }
 
-  const [eventos, [resena], pagos] = await Promise.all([
+  const [eventos, [resena]] = await Promise.all([
     db.query(
       `SELECT e.estado_anterior, e.estado_nuevo, e.nota, e.creado_en, u.nombre AS usuario
        FROM solicitud_eventos e LEFT JOIN usuarios u ON u.id = e.usuario_id
@@ -177,14 +172,9 @@ const obtenerSolicitud = async (user, solicitudId) => {
       [solicitudId]
     ),
     db.query('SELECT calificacion, comentario, creado_en, visible FROM resenas WHERE solicitud_id = ?', [solicitudId]),
-    db.query(
-      `SELECT id, monto, estado, referencia, marca, ultimos4, mensaje, creado_en
-       FROM pagos WHERE solicitud_id = ? ORDER BY creado_en DESC`,
-      [solicitudId]
-    ),
   ]);
 
-  return { ...presentar(row, user), eventos, resena: resena || null, pagos };
+  return { ...presentar(row, user), eventos, resena: resena || null };
 };
 
 const MENSAJES_TRANSICION = {
@@ -288,69 +278,11 @@ const crearResena = async (user, solicitudId, body) => {
   return { calificacion, comentario: comentario || null, ...perfil };
 };
 
-const generarReferencia = () => `PRV-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-
-// Pago simulado del costo acordado con una tarjeta guardada del cliente.
-const pagar = async (user, solicitudId, body) => {
-  const metodoId = typeof body.metodo_pago_id === 'string' ? body.metodo_pago_id : '';
-
-  const resultado = await db.transaction(async (tx) => {
-    const actual = await cargarParaUsuario(tx, solicitudId, user, { bloquear: true });
-    if (actual.cliente_id !== user.id) throw new HttpError(403, 'Solo el cliente puede pagar este servicio.');
-    if (!ESTADOS_PAGABLES.includes(actual.estado)) {
-      throw new HttpError(409, 'Solo puedes pagar servicios aceptados, en proceso o finalizados.');
-    }
-    if (actual.costo_acordado == null) {
-      throw new HttpError(409, 'El proveedor aún no ha definido el costo acordado.');
-    }
-    const [pagoPrevio] = await tx.query(
-      "SELECT id FROM pagos WHERE solicitud_id = ? AND estado = 'aprobado'",
-      [solicitudId]
-    );
-    if (pagoPrevio) throw new HttpError(409, 'Este servicio ya está pagado.');
-
-    const [metodo] = await tx.query(
-      'SELECT id, token, marca, ultimos4 FROM metodos_pago WHERE id = ? AND usuario_id = ?',
-      [metodoId, user.id]
-    );
-    if (!metodo) throw new HttpError(400, 'Selecciona una de tus tarjetas guardadas.');
-
-    const cargo = procesarCargoSimulado(metodo.token);
-    const pago = {
-      id: crypto.randomUUID(),
-      monto: actual.costo_acordado,
-      estado: cargo.estado,
-      referencia: generarReferencia(),
-      marca: metodo.marca,
-      ultimos4: metodo.ultimos4,
-      mensaje: cargo.mensaje,
-    };
-    await tx.query(
-      `INSERT INTO pagos (id, solicitud_id, cliente_id, metodo_pago_id, monto, estado, referencia, marca, ultimos4, mensaje)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [pago.id, solicitudId, user.id, metodo.id, pago.monto, pago.estado, pago.referencia, pago.marca, pago.ultimos4, pago.mensaje]
-    );
-    return { pago, solicitud: actual };
-  });
-
-  if (resultado.pago.estado === 'aprobado') {
-    await notificar({
-      usuarioId: resultado.solicitud.proveedor_id,
-      tipo: 'pago_recibido',
-      titulo: 'Pago recibido',
-      mensaje: `${user.nombre} pagó $${resultado.pago.monto.toFixed(2)} MXN por el servicio (ref. ${resultado.pago.referencia}).`,
-      enlace: '/historial',
-    });
-  }
-  return { ...resultado.pago, creado_en: new Date().toISOString() };
-};
-
 module.exports = {
   crearSolicitud,
   listarSolicitudes,
   obtenerSolicitud,
   cambiarEstado,
   crearResena,
-  pagar,
   cargarParaUsuario,
 };
