@@ -2,13 +2,15 @@
 """Automatiza las tareas comunes de Proveo. Solo usa la biblioteca estándar de Python.
 
 Uso:
+    python scripts/proveo.py docker    Levanta todo con Docker Compose en segundo plano (opción por defecto)
+    python scripts/proveo.py detener   Apaga los contenedores de Docker (los datos se conservan)
     python scripts/proveo.py setup     Crea .env (con JWT_SECRET aleatorio) e instala dependencias
     python scripts/proveo.py db        Crea (o reinicia) la base MySQL y carga los datos de demo
-    python scripts/proveo.py dev       Levanta backend (puerto 3000) y frontend (puerto 5173)
+    python scripts/proveo.py dev       Levanta backend (puerto 3000) y frontend (puerto 5173) sin Docker
     python scripts/proveo.py test      Ejecuta las pruebas del backend y compila el frontend
-    python scripts/proveo.py docker    Levanta todo con Docker Compose (MySQL incluido)
     python scripts/proveo.py todo      setup + db + dev
 
+Sin argumentos (por ejemplo, con el botón de ejecutar de VS Code) se usa `docker`.
 Para `db` se necesita el cliente `mysql` en el PATH (o la variable MYSQL_BIN).
 """
 import os
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 # La consola de Windows puede no usar UTF-8 por defecto.
@@ -157,9 +160,48 @@ def test():
     info("Pruebas y compilación correctas.")
 
 
+URL_APP = "http://localhost:5173"
+
+
+def docker_activo(docker_bin):
+    return subprocess.run([docker_bin, "info"], capture_output=True).returncode == 0
+
+
+def esperar_app(segundos=600):
+    """Espera a que el frontend y el backend respondan (la primera vez tarda en descargar e instalar)."""
+    limite = time.time() + segundos
+    while time.time() < limite:
+        try:
+            with urllib.request.urlopen(f"{URL_APP}/api/v1/ping", timeout=3) as respuesta:
+                if respuesta.status == 200:
+                    return True
+        except Exception:
+            pass
+        print(".", end="", flush=True)
+        time.sleep(3)
+    return False
+
+
 def docker():
     crear_env()
-    run([tool("docker"), "compose", "up", "--build"])
+    docker_bin = tool("docker")
+    if not docker_activo(docker_bin):
+        fail("Docker no está en ejecución. Abre Docker Desktop, espera a que diga 'Engine running' y vuelve a intentarlo.")
+    # En segundo plano (-d): los contenedores siguen corriendo aunque se cierre esta terminal.
+    run([docker_bin, "compose", "up", "--build", "-d"])
+    info("Esperando a que Proveo esté listo (la primera vez puede tardar varios minutos)")
+    if not esperar_app():
+        print()
+        fail("Proveo no respondió a tiempo. Revisa los mensajes con: docker compose logs")
+    print()
+    info(f"Proveo está listo: abre {URL_APP}")
+    info("Cuentas de prueba: cliente@proveo.mx, proveedor@proveo.mx, admin@proveo.mx · contraseña Proveo2026!")
+    info("Para apagarlo: python scripts/proveo.py detener   (o: docker compose down)")
+
+
+def detener():
+    run([tool("docker"), "compose", "down"])
+    info("Contenedores apagados. Los datos se conservan; vuelve a levantarlo con: python scripts/proveo.py docker")
 
 
 def todo():
@@ -168,9 +210,12 @@ def todo():
     dev()
 
 
-COMANDOS = {"setup": setup, "db": db, "dev": dev, "test": test, "docker": docker, "todo": todo}
+COMANDOS = {"setup": setup, "db": db, "dev": dev, "test": test, "docker": docker, "detener": detener, "todo": todo}
 
 if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        docker()
+        sys.exit(0)
     if len(sys.argv) != 2 or sys.argv[1] not in COMANDOS:
         print(__doc__)
         sys.exit(1)
