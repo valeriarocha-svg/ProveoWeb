@@ -1,0 +1,436 @@
+CONTEXTO DEL PROYECTO PROVEO (para pegar en otro Claude)
+=======================================================
+
+INSTRUCCIONES PARA TI, CLAUDE
+
+Vas a ayudar a un equipo de estudiantes que tiene que presentar y defender el proyecto "Proveo" ante su maestro. Ellos NO programaron el proyecto, así que necesitan entenderlo todo desde cero: qué es, cómo está hecho, cómo se ejecuta y qué hacer si algo falla.
+
+Tu trabajo:
+1. Explicarles el proyecto con palabras sencillas, como si lo dijeras en voz alta en una exposición. Usa frases cortas, sin jerga innecesaria, y explica cada término técnico la primera vez que aparezca.
+2. Guiarlos paso a paso para ejecutarlo en Windows o en Linux.
+3. Si algo no funciona, preguntarles qué mensaje de error ven y usar la sección de "Problemas y soluciones" de este documento para decirles exactamente qué hacer.
+4. Prepararlos para preguntas del maestro (al final hay una sección con preguntas probables y respuestas).
+
+Toda la información de este documento corresponde a la versión actual de la rama main del repositorio. Si te piden algo que no está aquí, dilo y no inventes.
+
+
+-------------------------------------------------------
+1. QUÉ ES PROVEO
+-------------------------------------------------------
+
+Proveo es una página web que conecta a personas que necesitan un servicio para su casa (plomería, electricidad, carpintería, limpieza, jardinería, aire acondicionado, etc.) con proveedores que trabajan en su misma zona.
+
+Es un proyecto escolar hecho con la metodología SCRUM, planeado en 12 sprints (semanas) y organizado en historias de usuario (HU 01 a HU 30).
+
+Repositorio: https://github.com/valeriarocha-svg/ProveoWeb (rama main)
+
+Hay tres tipos de usuario:
+
+- Cliente: busca proveedores por código postal o por zona, ve su perfil y sus reseñas, les envía solicitudes de servicio, conversa con ellos por chat, cancela solicitudes que siguen pendientes, califica el servicio cuando termina (de 1 a 5 estrellas) y consulta su historial.
+- Proveedor: llena su perfil (oficio, zona, categorías, fotos y precios), administra su catálogo de servicios, recibe solicitudes, las acepta o las rechaza, las marca como "en proceso" y "finalizada", chatea con el cliente y ve un resumen de sus calificaciones.
+- Administrador: ve métricas generales (usuarios, proveedores activos, servicios), da de baja o reactiva cuentas y oculta o elimina reseñas inapropiadas.
+
+Otras funciones:
+- Notificaciones: una campana en la barra superior avisa de solicitudes nuevas y de cambios de estado.
+- Recuperar contraseña: se envía un enlace de un solo uso que vence en 30 minutos. Como no hay servidor de correo configurado, en modo de pruebas el enlace aparece directamente en la pantalla.
+- Inicio de sesión con Google: es opcional y solo funciona si se configura un GOOGLE_CLIENT_ID. Sin eso, el inicio de sesión normal con correo y contraseña funciona igual.
+- Página de política de privacidad (/privacidad).
+
+Ubicaciones incluidas (zonas y códigos postales):
+- Ciudad de México: 8 alcaldías (Coyoacán, Benito Juárez, Cuauhtémoc, Miguel Hidalgo, Tlalpan, Iztapalapa, Álvaro Obregón y Gustavo A. Madero).
+- San Luis Potosí: 5 zonas (Centro Histórico, Lomas, Del Valle y Jardín, Oriente e Industrial Aviación, y Soledad de Graciano Sánchez), con 22 colonias y sus códigos postales.
+
+Nota histórica: en una versión anterior había pagos simulados con tarjeta. El equipo los quitó después; la versión actual NO tiene pagos.
+
+
+-------------------------------------------------------
+2. CUENTAS DE PRUEBA
+-------------------------------------------------------
+
+Todas las cuentas usan la misma contraseña: Proveo2026!
+(P mayúscula al inicio y signo de admiración al final.)
+
+- Cliente (Ana López, Ciudad de México): cliente@proveo.mx
+- Cliente (Carlos Méndez, Ciudad de México): carlos@proveo.mx
+- Cliente (Lucía Martínez, San Luis Potosí): lucia@proveo.mx
+- Proveedor (Plomería Pérez, CDMX): proveedor@proveo.mx
+- Otros proveedores de CDMX: maria@, roberto@, laura@, pedro@, sofia@, miguel@ y diana@proveo.mx
+- Proveedores de San Luis Potosí: hector@ (plomero), patricia@ (electricista), jorge@ (carpintero), rosa@ (limpieza) y alejandro@proveo.mx (climas, en Soledad)
+- Administrador: admin@proveo.mx
+
+Códigos postales para demostrar la búsqueda:
+- CDMX: 04000 (Coyoacán)
+- San Luis Potosí: 78250 (Tequisquiapan), 78216 (Lomas), 78270 (Jardín) y 78434 (Soledad)
+
+Estas cuentas y datos se crean solos la primera vez que se levanta la base de datos.
+
+
+-------------------------------------------------------
+3. CÓMO ESTÁ HECHO (ARQUITECTURA)
+-------------------------------------------------------
+
+Proveo tiene tres partes que se comunican entre sí. Una forma fácil de explicarlo es un restaurante:
+
+- El FRONTEND es el mesero y el menú: es lo que el usuario ve en el navegador (pantallas, botones, formularios). Está hecho con React.
+- El BACKEND es la cocina: recibe los pedidos del frontend, revisa que estén bien y aplica las reglas (por ejemplo, "un cliente no puede aceptar su propia solicitud"). Está hecho con Node.js y Express.
+- La BASE DE DATOS es la despensa: ahí se guarda todo (usuarios, solicitudes, mensajes, reseñas). Es MySQL.
+
+Flujo: el navegador pide datos al backend por medio de una API REST (direcciones como /api/v1/proveedores/buscar), el backend consulta MySQL y responde en formato JSON, y el frontend muestra el resultado.
+
+Puertos (las "puertas" por donde se entra a cada parte):
+- Frontend (la página web): http://localhost:5173   <- ESTA es la que se abre en el navegador
+- Backend (la API): http://localhost:3000   (si se abre en el navegador solo muestra datos, no la página)
+- MySQL dentro de Docker: puerto 3307 de la computadora
+
+El chat y las notificaciones no usan "tiempo real" con WebSockets. Para mantener el proyecto ligero, la página le pregunta al servidor cada pocos segundos si hay algo nuevo (técnica llamada "polling"): el chat cada 4 segundos, el panel cada 15 y las notificaciones cada 20. Los mensajes se guardan en la base de datos, así que no se pierden, y se muestra si la otra persona estuvo activa en los últimos 30 segundos.
+
+
+-------------------------------------------------------
+4. LENGUAJES Y TECNOLOGÍAS (QUÉ ES CADA UNO Y PARA QUÉ SE USA)
+-------------------------------------------------------
+
+JavaScript: es el lenguaje principal del proyecto. Se usa en las dos partes:
+- En el backend, con Node.js, que permite ejecutar JavaScript fuera del navegador, como un programa de servidor.
+- En el frontend, con React, para construir las pantallas.
+
+Node.js + Express (backend, carpeta backend/): Express es una librería que facilita crear una API: define direcciones (rutas) y qué hacer cuando alguien las visita. Librerías importantes:
+- mysql2: conexión a MySQL.
+- bcryptjs: guarda las contraseñas "hasheadas" (cifradas de forma irreversible), nunca en texto plano.
+- jsonwebtoken (JWT): crea un "pase" digital que dura 7 días y que prueba que el usuario inició sesión.
+- multer: permite subir fotos de perfil y de trabajos.
+- nodemailer: envía correos (opcional).
+
+React (frontend, carpeta frontend/): librería para hacer interfaces con "componentes", piezas reutilizables como la barra de navegación o una tarjeta de proveedor. Los archivos .jsx mezclan JavaScript con algo parecido a HTML. Se complementa con:
+- Vite: herramienta que sirve la página mientras se desarrolla y la recarga al guardar cambios. También reenvía las peticiones /api al backend (funciona como "proxy").
+- React Router: maneja las rutas de la página (/login, /buscar, /panel...).
+- Tailwind CSS: forma de dar estilos con clases cortas (por ejemplo "bg-blue-600" pone fondo azul).
+- axios: hace las peticiones HTTP del frontend al backend.
+
+HTML y CSS: HTML define la estructura de la página y CSS el diseño (colores, tamaños). En este proyecto casi todo el HTML va dentro de los archivos .jsx y el CSS se hace con Tailwind.
+
+SQL / MySQL (carpeta backend/db/): SQL es el lenguaje para crear tablas y consultar datos. MySQL es el programa de base de datos. Hay 6 archivos que se ejecutan en orden:
+- init.sql: configura los acentos y caracteres especiales (utf8mb4).
+- 001_esquema.sql: crea las tablas (usuarios, perfiles_proveedor, servicios, solicitudes, mensajes_chat, resenas, notificaciones, etc.).
+- 001_zonas_servicios.sql: zonas, códigos postales (CDMX y San Luis Potosí) y categorías.
+- 002_datos.sql: los datos de prueba (cuentas, solicitudes, reseñas, mensajes).
+- 003_procedimiento.sql: un "procedimiento" y "disparadores" (triggers) que recalculan solos el promedio de calificación de un proveedor cada vez que se crea, oculta o borra una reseña.
+- 004_google_auth.sql: ajustes para el inicio de sesión con Google.
+
+Python (carpeta scripts/): el archivo scripts/proveo.py automatiza tareas: instalar dependencias, crear la base, levantar todo con Docker y correr pruebas. Solo usa lo que trae Python de fábrica.
+
+YAML (docker-compose.yml): es un formato de configuración fácil de leer. En este archivo se describe qué contenedores levantar y cómo se conectan.
+
+Dockerfile: receta que le dice a Docker cómo preparar el contenedor del backend y el del frontend (qué versión de Node usar e instalar las dependencias).
+
+Archivo .env: guarda la configuración (contraseñas de la base, puertos, clave para firmar las sesiones). Ya viene incluido en el repositorio con valores de prueba, para que funcione con solo clonar.
+
+Git y GitHub: Git guarda el historial de cambios del código y GitHub es donde vive el repositorio en internet. "Clonar" es descargar una copia del repositorio.
+
+
+-------------------------------------------------------
+5. QUÉ ES DOCKER Y CÓMO FUNCIONA (EXPLICACIÓN SENCILLA)
+-------------------------------------------------------
+
+Problema que resuelve: sin Docker, para correr Proveo habría que instalar a mano Node.js, MySQL, crear la base, configurar usuarios, etc., y las versiones podrían no coincidir ("en mi computadora sí funciona").
+
+Docker empaca cada parte del programa con todo lo que necesita dentro de un "contenedor". Un contenedor es como una caja aislada que trae su propio Node.js o su propio MySQL ya listo, sin importar qué tenga instalado la computadora.
+
+Conceptos:
+- Imagen: la plantilla o receta ya preparada (por ejemplo "mysql:8.0" o "node:20-alpine"). Se descarga de internet desde Docker Hub la primera vez.
+- Contenedor: una imagen en ejecución. Proveo usa 3:
+  - proveo_db (MySQL)
+  - proveo_backend (Node.js + Express)
+  - proveo_frontend (Vite + React)
+- Docker Compose: herramienta que levanta varios contenedores juntos con un solo comando, leyendo el archivo docker-compose.yml.
+- Volumen: espacio donde Docker guarda datos que deben sobrevivir aunque se apague el contenedor. La base de datos vive en el volumen "db_data".
+- Docker Desktop: el programa para Windows y Mac que incluye Docker con ventana gráfica. Tiene que estar ABIERTO para que los comandos funcionen.
+
+Qué pasa al ejecutar "docker compose up --build":
+1. Docker descarga las imágenes de MySQL y Node (solo la primera vez; puede tardar varios minutos).
+2. Construye los contenedores del backend y del frontend e instala sus dependencias (npm install).
+3. Arranca MySQL. Como la base está vacía la primera vez, ejecuta automáticamente los 6 archivos SQL (crea tablas y datos de prueba).
+4. Espera a que MySQL esté "sano" (healthcheck) y entonces arranca el backend.
+5. Arranca el frontend.
+6. Ya se puede abrir http://localhost:5173.
+
+MUY IMPORTANTE: los archivos SQL solo se ejecutan la PRIMERA vez, cuando el volumen de la base está vacío. Si después se cambian los datos de prueba o las zonas, hay que borrar el volumen con "docker compose down -v" y volver a levantar.
+
+
+-------------------------------------------------------
+6. QUÉ SE NECESITA EN LA COMPUTADORA
+-------------------------------------------------------
+
+Requisitos de hardware recomendados: 8 GB de RAM, unos 5 GB libres en disco e internet para la primera descarga.
+
+--- WINDOWS 10 / 11 ---
+
+1. Git para Windows: https://git-scm.com/downloads
+2. Docker Desktop: https://www.docker.com/products/docker-desktop/
+   - Durante la instalación deja marcada la opción de usar WSL 2 (Windows Subsystem for Linux).
+   - Puede pedir reiniciar la computadora.
+   - Necesita la "virtualización" activada en el BIOS (casi todas las computadoras recientes ya la traen activa).
+   - Si al abrir Docker Desktop pide instalar o actualizar WSL, abre PowerShell como administrador y ejecuta: wsl --install  (o: wsl --update), y reinicia.
+3. Python 3.10 o más reciente (opcional, solo para usar el script): https://www.python.org/downloads/  (marca "Add Python to PATH" al instalar).
+
+--- LINUX (Ubuntu / Debian) ---
+
+1. Git: sudo apt update && sudo apt install -y git
+2. Docker Engine y el complemento Docker Compose. Guía oficial: https://docs.docker.com/engine/install/ubuntu/
+   Forma rápida (script oficial de Docker):
+     curl -fsSL https://get.docker.com | sudo sh
+3. Para usar docker sin "sudo":
+     sudo usermod -aG docker $USER
+   y luego cerrar sesión y volver a entrar (o reiniciar).
+4. Verificar con:
+     docker --version
+     docker compose version
+   (Debe ser "docker compose" con espacio. El comando viejo "docker-compose" con guion es la versión 1 y puede fallar.)
+5. Python 3 normalmente ya viene instalado en Linux.
+
+--- MAC ---
+Docker Desktop para Mac y Git (viene con las Xcode Command Line Tools). Sirve en Mac con chip Intel y Apple Silicon (M1/M2/M3).
+
+No hace falta instalar Node.js ni MySQL si se usa Docker.
+
+
+-------------------------------------------------------
+7. CÓMO EJECUTAR PROVEO (PASO A PASO)
+-------------------------------------------------------
+
+OPCIÓN RECOMENDADA: DOCKER (funciona igual en Windows, Linux y Mac)
+
+1. (Windows/Mac) Abrir Docker Desktop y esperar a que diga que está en ejecución ("Engine running").
+2. Abrir una terminal (PowerShell en Windows; Terminal en Linux o Mac).
+3. Clonar el repositorio:
+     git clone https://github.com/valeriarocha-svg/ProveoWeb.git
+4. Entrar a la carpeta:
+     cd ProveoWeb
+5. Levantar todo (cualquiera de las dos formas):
+     python scripts/proveo.py docker      (en Linux puede ser python3)
+     docker compose up --build
+   El script de Python levanta los contenedores en segundo plano, espera a que la página responda,
+   muestra la dirección y los deja encendidos aunque se cierre la terminal. También funciona con el
+   botón de ejecutar de VS Code (sin escribir nada más). En cambio, con "docker compose up --build"
+   los contenedores se apagan si se cierra esa terminal o se presiona Ctrl+C.
+6. Esperar. La primera vez tarda entre 3 y 10 minutos según el internet. Está listo cuando en los mensajes aparece algo como "Servidor backend corriendo en el puerto 3000" y "VITE ... ready".
+7. Abrir en el navegador: http://localhost:5173
+8. Iniciar sesión con cualquiera de las cuentas de la sección 2 (contraseña Proveo2026!).
+
+Para apagar: python scripts/proveo.py detener   o   docker compose down
+(Si se usó "docker compose up --build" sin -d, también se apaga con Ctrl+C en esa terminal.)
+(Los datos se conservan.)
+
+Para borrar la base y empezar de cero (vuelven los datos de prueba originales):
+     docker compose down -v
+     docker compose up --build
+
+Para correrlo en segundo plano (sin ocupar la terminal):
+     docker compose up --build -d
+y para ver los mensajes: docker compose logs -f
+
+OPCIÓN SIN DOCKER (solo si no se puede instalar Docker)
+Necesita Node.js 20 o más reciente, MySQL 8 y Python 3, y que el comando "mysql" funcione en la terminal.
+1. En el archivo .env, poner en DB_ROOT_PASSWORD la contraseña de root de su MySQL.
+2. python scripts/proveo.py setup   (instala dependencias)
+3. python scripts/proveo.py db      (crea la base "proveo" y carga los datos; borra la base si ya existía)
+4. python scripts/proveo.py dev     (levanta backend y frontend)
+5. Abrir http://localhost:5173
+
+Pruebas automáticas: hay 10 archivos de pruebas en backend/test (23 pruebas). Se corren con:
+     python scripts/proveo.py test
+o, con Docker corriendo:
+     docker exec proveo_backend npm test
+
+
+-------------------------------------------------------
+8. POR QUÉ AL MAESTRO PUDO NO FUNCIONARLE, Y LA SOLUCIÓN DE CADA CASO
+-------------------------------------------------------
+
+Pide al equipo el mensaje de error exacto (o una foto de la terminal) y búscalo aquí.
+
+CASO 1 (la causa más probable en versiones anteriores): faltaba el archivo .env
+- Síntoma: un error como "env file .../.env not found", o el backend se detiene con "Configura JWT_SECRET", o MySQL no arranca porque faltan contraseñas.
+- Causa: el archivo de configuración .env no estaba en el repositorio, así que al clonar no existía.
+- Solución: ya se corrigió. Ahora el .env va incluido y docker-compose.yml trae valores por defecto. El maestro debe descargar la versión nueva: borrar la carpeta y clonar otra vez, o dentro de la carpeta ejecutar "git pull". Si se quiere hacer a mano: copiar .env.example como .env.
+
+CASO 2: Docker Desktop no está abierto (Windows/Mac)
+- Síntoma: "failed to connect to the docker API ... dockerDesktopLinuxEngine" o "Cannot connect to the Docker daemon" o "error during connect".
+- Solución: abrir Docker Desktop, esperar a que diga "Engine running" y volver a ejecutar el comando.
+
+CASO 3: Docker no instalado o no reconocido
+- Síntoma: "docker no se reconoce como un comando" o "command not found: docker".
+- Solución: instalar Docker Desktop (Windows/Mac) o Docker Engine (Linux), cerrar y volver a abrir la terminal.
+
+CASO 4: Windows sin WSL 2 o sin virtualización
+- Síntoma: Docker Desktop no arranca, dice "WSL 2 installation is incomplete", "Virtualization support not detected" o se queda en "Starting".
+- Solución: en PowerShell como administrador ejecutar "wsl --install" (o "wsl --update") y reiniciar. Si sigue igual, activar la virtualización en el BIOS (opción Intel VT-x / AMD-V / SVM) y reiniciar.
+
+CASO 5: Linux sin permisos para usar Docker
+- Síntoma: "permission denied while trying to connect to the Docker daemon socket".
+- Solución: ejecutar con sudo (sudo docker compose up --build) o agregar el usuario al grupo docker: sudo usermod -aG docker $USER, y cerrar e iniciar sesión.
+
+CASO 6: Linux con Docker Compose viejo
+- Síntoma: "docker: 'compose' is not a docker command" o errores raros con "docker-compose".
+- Solución: instalar el complemento nuevo: sudo apt install docker-compose-plugin (o reinstalar Docker con el script oficial) y usar "docker compose" con espacio.
+
+CASO 7: Clonó una versión vieja del repositorio
+- Síntoma: errores que ya se corrigieron, o no aparecen las zonas de San Luis Potosí.
+- Solución: dentro de la carpeta ejecutar "git pull", o borrar la carpeta y clonar de nuevo. Revisar que esté en la rama main (git branch).
+
+CASO 8: La base de datos es de una ejecución anterior (no aparecen datos nuevos, faltan cuentas o zonas)
+- Causa: los archivos SQL solo se ejecutan la primera vez; si ya existía el volumen, Docker reutiliza la base vieja.
+- Solución: docker compose down -v  y luego  docker compose up --build. (Ojo: borra los datos de esa base local.)
+
+CASO 9: Finales de línea de Windows (CRLF) en los archivos SQL
+- Síntoma: MySQL falla al crear la base con errores de sintaxis en "DELIMITER" o en el procedimiento, el contenedor proveo_db se reinicia o el backend no conecta.
+- Causa: Git en Windows puede convertir los saltos de línea al formato de Windows, y MySQL dentro de Linux no los interpreta bien en esos archivos.
+- Solución: ya se corrigió con el archivo .gitattributes (obliga el formato de Linux). Si el maestro clonó antes de esa corrección: borrar la carpeta, clonar de nuevo y ejecutar "docker compose down -v" y "docker compose up --build".
+
+CASO 10: Puertos ocupados
+- Síntoma: "port is already allocated", "address already in use" o "Bind for 0.0.0.0:5173 failed".
+- Causa: otro programa ya usa el puerto 3000, 3307 o 5173 (otro proyecto, un MySQL instalado, otro Docker).
+- Solución: cerrar ese programa o detener sus contenedores ("docker ps" para verlos y "docker stop NOMBRE"). Otra opción es cambiar el número del lado izquierdo en docker-compose.yml (por ejemplo "5174:5173") y abrir ese puerto en el navegador.
+
+CASO 11: Nombre de contenedor repetido
+- Síntoma: "The container name "/proveo_db" is already in use".
+- Causa: quedaron contenedores de una ejecución anterior (por ejemplo, de otra copia de la carpeta).
+- Solución: docker rm -f proveo_db proveo_backend proveo_frontend  y volver a levantar.
+
+CASO 12: MySQL tarda demasiado y el backend no arranca
+- Síntoma: "dependency failed to start: container proveo_db is unhealthy".
+- Causa: en computadoras lentas, la primera creación de la base puede tardar más que la espera configurada.
+- Solución: ejecutar otra vez "docker compose up" (la segunda vez ya está creada). Si sigue fallando, revisar "docker logs proveo_db".
+
+CASO 13A: "Se levanta y luego se apaga solo" o "no hace nada"
+- Causa: con "docker compose up --build" los contenedores dependen de esa terminal; al cerrarla o presionar Ctrl+C se apagan. Y si se ejecuta el script de Python con una versión vieja sin argumentos, solo mostraba la ayuda.
+- Solución: actualizar el repositorio (git pull) y usar "python scripts/proveo.py docker" (o el botón de ejecutar de VS Code), que deja todo corriendo en segundo plano. Otra opción: "docker compose up --build -d".
+
+CASO 13: Abrió la dirección equivocada
+- Síntoma: ve texto en formato JSON o "Cannot GET /" en lugar de la página.
+- Solución: abrir http://localhost:5173 (no el 3000).
+
+CASO 14: Abrió la página antes de que terminara de arrancar
+- Síntoma: la página no carga, sale "ECONNREFUSED" en la terminal del frontend o falla el inicio de sesión al primer intento.
+- Solución: esperar a ver "Servidor backend corriendo en el puerto 3000" y recargar el navegador.
+
+CASO 15: No puede iniciar sesión
+- Revisar que escriba bien la contraseña: Proveo2026! (P mayúscula y signo de admiración).
+- Si la base es vieja o se modificó, reiniciarla con docker compose down -v.
+
+CASO 16: El botón de "Iniciar sesión con Google" no aparece o no funciona
+- Es normal: solo funciona si se configura GOOGLE_CLIENT_ID con credenciales de Google Cloud. Se usa el inicio de sesión normal con correo y contraseña.
+
+CASO 17: Usó el archivo de producción por error
+- Síntoma: errores de ".env.prod not found" o de certificados SSL / Nginx.
+- Causa: ejecutó "docker compose -f docker-compose.prod.yml ...". Ese archivo es para publicar en un servidor real (ver DEPLOY.md) y no trae datos de prueba.
+- Solución: usar el comando normal "docker compose up --build", que toma docker-compose.yml.
+
+CASO 18: Sin internet, red escolar con proxy, firewall o antivirus
+- Síntoma: se queda descargando o falla al bajar las imágenes ("pull access denied", "TLS handshake timeout", "failed to resolve source metadata").
+- Solución: usar otra red (por ejemplo, compartir datos del celular) para la primera descarga, o pedir que se permita el acceso a Docker Hub. Después de la primera vez ya no necesita descargar.
+
+CASO 19: Poco espacio en disco o poca memoria
+- Síntoma: "no space left on device", contenedores que se cierran solos.
+- Solución: liberar espacio (docker system prune borra imágenes y contenedores que ya no se usan) y cerrar otros programas pesados.
+
+CASO 20: Carpeta dentro de OneDrive o con sincronización
+- Síntoma: errores al instalar dependencias o archivos bloqueados.
+- Solución: clonar el proyecto en una carpeta normal, por ejemplo C:\proyectos\ProveoWeb, fuera de OneDrive.
+
+CASO 21: Corrió "npm start" sin Docker y sin MySQL
+- Síntoma: "Configura DB_HOST..." o "ECONNREFUSED 127.0.0.1:3306".
+- Solución: usar Docker (sección 7), o instalar MySQL y seguir la "opción sin Docker".
+
+Comandos útiles para diagnosticar:
+- Ver qué contenedores están corriendo: docker ps
+- Ver los mensajes de cada parte: docker logs proveo_backend   /   docker logs proveo_db   /   docker logs proveo_frontend
+- Probar que el backend responde: abrir http://localhost:3000/api/v1/ping (debe decir "Backend de Proveo conectado")
+
+
+-------------------------------------------------------
+9. CÓMO FUNCIONAN LAS PARTES IMPORTANTES (PARA EXPLICARLAS)
+-------------------------------------------------------
+
+Máquina de estados de una solicitud (HU 16): cada solicitud pasa por estados con reglas fijas, y el backend rechaza cualquier paso que no esté permitido:
+- pendiente -> aceptada (solo el proveedor)
+- pendiente -> rechazada (solo el proveedor)
+- pendiente -> cancelada (solo el cliente)
+- aceptada -> en_proceso (solo el proveedor)
+- en_proceso -> finalizada (solo el proveedor)
+Si alguien intenta saltarse un paso (por ejemplo, finalizar algo que no se aceptó), la API responde con error 409. Si lo intenta el rol equivocado, responde 403. Cada cambio queda registrado en la tabla solicitud_eventos, que alimenta la línea de tiempo del historial.
+
+Reseñas (HU 23 a 26): solo el cliente puede calificar, solo cuando el servicio está "finalizado" y una sola vez. El promedio del proveedor lo recalcula la propia base de datos con disparadores (triggers). Si el administrador oculta una reseña, el promedio se recalcula también.
+
+Búsqueda (HU 05 y 06): si el cliente escribe un código postal conocido, el sistema busca la zona a la que pertenece y muestra a todos los proveedores de esa zona. También se puede elegir la zona en una lista (agrupada por ciudad), filtrar por categoría y ordenar por calificación, número de reseñas o nombre.
+
+Seguridad:
+- Contraseñas guardadas con bcrypt (cifrado irreversible).
+- Sesiones con JWT de 7 días.
+- Cada petición revisa que la cuenta siga activa (si el administrador la da de baja, pierde el acceso al momento).
+- Contraseña obligatoria de 10 a 18 caracteres con mayúscula, número y símbolo.
+- Validación de todos los datos en el servidor.
+- El chat solo lo pueden ver el cliente y el proveedor de esa solicitud.
+
+Estructura de carpetas:
+- backend/index.js: arranca el servidor.
+- backend/src/app.js: registra las rutas de la API.
+- backend/src/routes/: una ruta por tema (auth, proveedores, solicitudes, chats, notificaciones, catalogos, admin).
+- backend/src/services/ y controllers/: reglas de negocio.
+- backend/src/utils/estados.js: la máquina de estados.
+- backend/db/: los archivos SQL.
+- frontend/src/pages/: una pantalla por archivo (Home, Buscar, ProveedorPerfil, Login, Register, Panel, Mensajes, Historial, ProfileEdit, Admin, Privacidad...).
+- frontend/src/components/: piezas reutilizables (Navbar, SearchForm...).
+- scripts/proveo.py: automatización.
+- docker-compose.yml: configuración de Docker para desarrollo.
+- docker-compose.prod.yml, nginx/ y DEPLOY.md: configuración para publicar en un servidor con HTTPS.
+
+
+-------------------------------------------------------
+10. RECORRIDO SUGERIDO PARA LA DEMOSTRACIÓN
+-------------------------------------------------------
+
+1. Inicio sin sesión: buscar el código postal 78250 o 04000 y mostrar las tarjetas con calificaciones.
+2. Abrir el perfil de un proveedor: servicios, zona y reseñas con el desglose de estrellas.
+3. Iniciar sesión como cliente (cliente@proveo.mx) y enviar una solicitud a ese proveedor.
+4. En otra ventana de incógnito, iniciar sesión como el proveedor (proveedor@proveo.mx), ver la notificación en la campana y aceptar la solicitud.
+5. Abrir el chat desde los dos lados y enviar mensajes.
+6. Como proveedor: "Iniciar trabajo" y luego "Marcar como finalizada".
+7. Como cliente: calificar con estrellas y mostrar que el promedio del proveedor cambió.
+8. Mostrar el historial con la línea de tiempo.
+9. Iniciar sesión como admin@proveo.mx y mostrar métricas, baja de usuarios y moderación de reseñas.
+10. Mostrar que intentar algo inválido (por ejemplo, cancelar una solicitud ya aceptada) no se permite.
+
+
+-------------------------------------------------------
+11. PREGUNTAS PROBABLES DEL MAESTRO Y CÓMO RESPONDERLAS
+-------------------------------------------------------
+
+¿Por qué usaron Docker?
+Para que el proyecto funcione igual en cualquier computadora sin instalar Node ni MySQL a mano: con un solo comando se levantan la base de datos, el backend y el frontend.
+
+¿Qué pasa si se cae la red mientras chatean?
+Los mensajes se guardan en MySQL. El frontend reintenta y cada mensaje lleva un identificador (client_id) para no duplicarse si se reenvía.
+
+¿Por qué el chat no es en tiempo real con WebSockets?
+Por simplicidad: la página consulta cada 4 segundos, lo cual cumple los criterios de las historias de usuario con menos complejidad.
+
+¿Cómo se calcula la calificación promedio?
+Con disparadores (triggers) en MySQL que recalculan el promedio cada vez que se agrega, oculta o borra una reseña.
+
+¿Cómo protegen las contraseñas?
+Con bcrypt: se guarda un "hash" irreversible, nunca la contraseña real.
+
+¿Cómo evitan que alguien se salte pasos o haga acciones de otro rol?
+Con la máquina de estados en el backend (archivo backend/src/utils/estados.js), que valida cada transición y el rol de quien la pide.
+
+¿Dónde están las contraseñas de la base?
+En el archivo .env. Las que vienen en el repositorio son solo de prueba. Para producción se usa .env.prod, que no se sube (ver DEPLOY.md).
+
+¿Qué tecnologías usaron?
+React con Vite y Tailwind en el frontend, Node.js con Express en el backend, MySQL 8 como base de datos, Docker Compose para levantar todo y Python para automatizar.
+
+¿Cómo lo probaron?
+Con 23 pruebas automáticas en backend/test (incluye un flujo de extremo a extremo del MVP) y con recorridos completos en el navegador.
+
+
+FIN DEL CONTEXTO
