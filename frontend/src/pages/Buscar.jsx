@@ -33,7 +33,7 @@ const Buscar = () => {
   };
 
   const ubicacion = data?.zona
-    ? `en ${data.zona.nombre}${data.codigo_postal ? ` (CP ${data.codigo_postal})` : ''}`
+    ? `en ${data.zona.nombre}${data.zona.ciudad && data.zona.ciudad !== data.zona.nombre ? `, ${data.zona.ciudad}` : ''}${data.codigo_postal ? ` (CP ${data.codigo_postal})` : ''}`
     : data?.codigo_postal ? `en el CP ${data.codigo_postal}` : 'en todas las zonas';
 
   return (

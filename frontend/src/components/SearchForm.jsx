@@ -44,7 +44,11 @@ const SearchForm = ({ initial = {}, compact = false }) => {
         </label>
         <select value={zonaId} onChange={(e) => { setZonaId(e.target.value); setCp(''); }} aria-label="Zona" className="rounded-lg border bg-white px-3 py-2.5 text-sm">
           <option value="">o elige tu zona…</option>
-          {zonas.map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
+          {[...new Set(zonas.map((z) => z.ciudad))].map((ciudad) => (
+            <optgroup key={ciudad} label={ciudad}>
+              {zonas.filter((z) => z.ciudad === ciudad).map((z) => <option key={z.id} value={z.id}>{z.nombre}</option>)}
+            </optgroup>
+          ))}
         </select>
         <button type="submit" className="btn-primary">Buscar</button>
       </div>

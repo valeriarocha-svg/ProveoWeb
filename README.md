@@ -38,6 +38,10 @@ Todas usan la contraseña `Proveo2026!`.
 | Cliente | `cliente@proveo.mx` (tiene solicitudes en todos los estados) |
 | Proveedor | `proveedor@proveo.mx` (Plomería Pérez, con una solicitud pendiente) |
 | Administrador | `admin@proveo.mx` |
+| Cliente en San Luis Potosí | `lucia@proveo.mx` (solicitudes con proveedores de SLP) |
+| Proveedores en San Luis Potosí | `hector@`, `patricia@`, `jorge@`, `rosa@` y `alejandro@proveo.mx` |
+
+Zonas incluidas: 8 alcaldías de la Ciudad de México y 5 zonas de San Luis Potosí y Soledad de Graciano Sánchez. Para probar en SLP busca, por ejemplo, los códigos postales `78250` (Tequisquiapan), `78216` (Lomas), `78270` (Jardín) o `78434` (Soledad).
 
 ## Historias de usuario cubiertas
 

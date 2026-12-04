@@ -164,3 +164,79 @@ INSERT INTO notificaciones (usuario_id, tipo, titulo, mensaje, enlace, leida, cr
   ('b1000000-0000-4000-8000-000000000001', 'solicitud_nueva', 'Nueva solicitud', 'Carlos Méndez solicitó: Gotea la llave del lavabo.', '/panel', FALSE, NOW() - INTERVAL 5 HOUR),
   ('b1000000-0000-4000-8000-000000000004', 'solicitud_nueva', 'Nueva solicitud', 'Ana López solicitó: Limpieza profunda antes de una mudanza.', '/panel', FALSE, NOW() - INTERVAL 1 DAY),
   ('a1000000-0000-4000-8000-000000000001', 'solicitud_finalizada', 'Servicio finalizado', 'Eléctrica Hernández marcó tu servicio como finalizado. ¡Califícalo!', '/panel', FALSE, NOW() - INTERVAL 6 DAY);
+
+-- San Luis Potosí -------------------------------------------------------------
+INSERT INTO usuarios (id, nombre, email, telefono, password_hash, rol) VALUES
+  ('a1000000-0000-4000-8000-000000000003', 'Lucía Martínez', 'lucia@proveo.mx', '+524441110003', @hash, 'cliente'),
+  ('b1000000-0000-4000-8000-000000000009', 'Héctor Rangel', 'hector@proveo.mx', '+524442220009', @hash, 'proveedor'),
+  ('b1000000-0000-4000-8000-000000000010', 'Patricia Zavala', 'patricia@proveo.mx', '+524442220010', @hash, 'proveedor'),
+  ('b1000000-0000-4000-8000-000000000011', 'Jorge Castillo', 'jorge@proveo.mx', '+524442220011', @hash, 'proveedor'),
+  ('b1000000-0000-4000-8000-000000000012', 'Rosa Loredo', 'rosa@proveo.mx', '+524442220012', @hash, 'proveedor'),
+  ('b1000000-0000-4000-8000-000000000013', 'Alejandro Ortiz', 'alejandro@proveo.mx', '+524442220013', @hash, 'proveedor');
+
+INSERT INTO perfiles_proveedor (
+  usuario_id, nombre_negocio, tipo_servicio, formacion, descripcion, servicio_domicilio,
+  colonia, codigo_postal, zona_id, telefono, fotos_trabajo, solo_cotizacion, costo_aproximado
+) VALUES
+  ('b1000000-0000-4000-8000-000000000009', 'Plomería Rangel', 'Plomero', '15 años de experiencia en el centro de la ciudad.',
+   'Fugas, destape de drenajes, instalación de tinacos y calentadores solares. Servicio en todo San Luis Potosí.',
+   TRUE, 'Barrio de Tequisquiapan', '78250', 9, '+524442220009', JSON_ARRAY(), FALSE, 400.00),
+  ('b1000000-0000-4000-8000-000000000010', 'Electricidad Zavala', 'Electricista', 'Técnica electricista certificada.',
+   'Instalaciones residenciales, cambio de cableado, centros de carga y diagnóstico de fallas.',
+   TRUE, 'Lomas 3a Sección', '78216', 10, '+524442220010', JSON_ARRAY(), FALSE, 450.00),
+  ('b1000000-0000-4000-8000-000000000011', 'Carpintería Castillo', 'Carpintero', 'Taller familiar.',
+   'Puertas, closets, cocinas integrales y restauración de muebles de madera.',
+   FALSE, 'Del Valle', '78200', 11, '+524442220011', JSON_ARRAY(), TRUE, NULL),
+  ('b1000000-0000-4000-8000-000000000012', 'Limpieza Loredo', 'Limpieza profesional', NULL,
+   'Limpieza de casas, oficinas y post-obra; lavado de alfombras y salas.',
+   TRUE, 'Jardín', '78270', 11, '+524442220012', JSON_ARRAY(), FALSE, 550.00),
+  ('b1000000-0000-4000-8000-000000000013', 'Climas Ortiz', 'Técnico en refrigeración', 'Certificación en minisplit e inverter.',
+   'Instalación y mantenimiento de minisplits y reparación de refrigeradores en San Luis Potosí y Soledad.',
+   TRUE, 'Central', '78434', 13, '+524442220013', JSON_ARRAY(), FALSE, 750.00);
+
+INSERT INTO proveedor_categorias (proveedor_id, categoria_id) VALUES
+  ('b1000000-0000-4000-8000-000000000009', 1),
+  ('b1000000-0000-4000-8000-000000000010', 2),
+  ('b1000000-0000-4000-8000-000000000011', 3),
+  ('b1000000-0000-4000-8000-000000000012', 4),
+  ('b1000000-0000-4000-8000-000000000013', 9),
+  ('b1000000-0000-4000-8000-000000000013', 10);
+
+INSERT INTO servicios (id, proveedor_id, titulo, descripcion, precio, cotizable) VALUES
+  ('c1000000-0000-4000-8000-000000000014', 'b1000000-0000-4000-8000-000000000009', 'Reparación de fuga', 'Fugas en tubería visible o bajo tarja.', 400.00, FALSE),
+  ('c1000000-0000-4000-8000-000000000015', 'b1000000-0000-4000-8000-000000000009', 'Instalación de tinaco', 'Tinaco de hasta 1,100 litros, sin incluir el equipo.', 900.00, FALSE),
+  ('c1000000-0000-4000-8000-000000000016', 'b1000000-0000-4000-8000-000000000010', 'Revisión eléctrica', 'Diagnóstico completo de la instalación.', 450.00, FALSE),
+  ('c1000000-0000-4000-8000-000000000017', 'b1000000-0000-4000-8000-000000000010', 'Cambio de centro de carga', 'Incluye mano de obra.', 1500.00, FALSE),
+  ('c1000000-0000-4000-8000-000000000018', 'b1000000-0000-4000-8000-000000000011', 'Cocina integral', 'Diseño y fabricación a la medida.', NULL, TRUE),
+  ('c1000000-0000-4000-8000-000000000019', 'b1000000-0000-4000-8000-000000000012', 'Limpieza de casa', 'Casa de hasta 120 m².', 850.00, FALSE),
+  ('c1000000-0000-4000-8000-000000000020', 'b1000000-0000-4000-8000-000000000013', 'Mantenimiento de minisplit', 'Limpieza profunda de evaporador y condensador.', 750.00, FALSE);
+
+INSERT INTO solicitudes (id, cliente_id, proveedor_id, servicio_id, descripcion, fecha_servicio, direccion, costo_acordado, estado, motivo, creado_en) VALUES
+  ('d1000000-0000-4000-8000-000000000011', 'a1000000-0000-4000-8000-000000000003', 'b1000000-0000-4000-8000-000000000009', 'c1000000-0000-4000-8000-000000000014',
+   'Gotea la tubería debajo del lavabo del baño.', DATE_SUB(CURDATE(), INTERVAL 14 DAY), 'Av. Venustiano Carranza 1200, Tequisquiapan', 400.00, 'finalizada', NULL, NOW() - INTERVAL 15 DAY),
+  ('d1000000-0000-4000-8000-000000000012', 'a1000000-0000-4000-8000-000000000003', 'b1000000-0000-4000-8000-000000000010', 'c1000000-0000-4000-8000-000000000016',
+   'Se apagan los contactos de la cocina.', DATE_SUB(CURDATE(), INTERVAL 7 DAY), 'Av. Venustiano Carranza 1200, Tequisquiapan', 450.00, 'finalizada', NULL, NOW() - INTERVAL 8 DAY),
+  ('d1000000-0000-4000-8000-000000000013', 'a1000000-0000-4000-8000-000000000003', 'b1000000-0000-4000-8000-000000000013', 'c1000000-0000-4000-8000-000000000020',
+   'Mantenimiento del minisplit de la recámara.', DATE_ADD(CURDATE(), INTERVAL 4 DAY), 'Av. Venustiano Carranza 1200, Tequisquiapan', NULL, 'pendiente', NULL, NOW() - INTERVAL 2 HOUR);
+
+INSERT INTO solicitud_eventos (solicitud_id, estado_anterior, estado_nuevo, usuario_id, nota, creado_en) VALUES
+  ('d1000000-0000-4000-8000-000000000011', NULL, 'pendiente', 'a1000000-0000-4000-8000-000000000003', NULL, NOW() - INTERVAL 15 DAY),
+  ('d1000000-0000-4000-8000-000000000011', 'pendiente', 'aceptada', 'b1000000-0000-4000-8000-000000000009', NULL, NOW() - INTERVAL 15 DAY),
+  ('d1000000-0000-4000-8000-000000000011', 'aceptada', 'en_proceso', 'b1000000-0000-4000-8000-000000000009', NULL, NOW() - INTERVAL 14 DAY),
+  ('d1000000-0000-4000-8000-000000000011', 'en_proceso', 'finalizada', 'b1000000-0000-4000-8000-000000000009', NULL, NOW() - INTERVAL 14 DAY),
+  ('d1000000-0000-4000-8000-000000000012', NULL, 'pendiente', 'a1000000-0000-4000-8000-000000000003', NULL, NOW() - INTERVAL 8 DAY),
+  ('d1000000-0000-4000-8000-000000000012', 'pendiente', 'aceptada', 'b1000000-0000-4000-8000-000000000010', NULL, NOW() - INTERVAL 8 DAY),
+  ('d1000000-0000-4000-8000-000000000012', 'aceptada', 'en_proceso', 'b1000000-0000-4000-8000-000000000010', NULL, NOW() - INTERVAL 7 DAY),
+  ('d1000000-0000-4000-8000-000000000012', 'en_proceso', 'finalizada', 'b1000000-0000-4000-8000-000000000010', NULL, NOW() - INTERVAL 7 DAY),
+  ('d1000000-0000-4000-8000-000000000013', NULL, 'pendiente', 'a1000000-0000-4000-8000-000000000003', NULL, NOW() - INTERVAL 2 HOUR);
+
+UPDATE solicitudes s
+SET s.actualizado_en = (SELECT MAX(e.creado_en) FROM solicitud_eventos e WHERE e.solicitud_id = s.id)
+WHERE s.id IN ('d1000000-0000-4000-8000-000000000011', 'd1000000-0000-4000-8000-000000000012', 'd1000000-0000-4000-8000-000000000013');
+
+INSERT INTO resenas (id, solicitud_id, proveedor_id, cliente_id, calificacion, comentario, creado_en) VALUES
+  ('e1000000-0000-4000-8000-000000000005', 'd1000000-0000-4000-8000-000000000011', 'b1000000-0000-4000-8000-000000000009', 'a1000000-0000-4000-8000-000000000003', 5, 'Muy puntual y dejó todo limpio. Lo recomiendo.', NOW() - INTERVAL 13 DAY),
+  ('e1000000-0000-4000-8000-000000000006', 'd1000000-0000-4000-8000-000000000012', 'b1000000-0000-4000-8000-000000000010', 'a1000000-0000-4000-8000-000000000003', 4, 'Resolvió la falla rápido; llegó un poco tarde.', NOW() - INTERVAL 6 DAY);
+
+INSERT INTO notificaciones (usuario_id, tipo, titulo, mensaje, enlace, leida, creado_en) VALUES
+  ('b1000000-0000-4000-8000-000000000013', 'solicitud_nueva', 'Nueva solicitud', 'Lucía Martínez solicitó: Mantenimiento del minisplit de la recámara.', '/panel', FALSE, NOW() - INTERVAL 2 HOUR);
