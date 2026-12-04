@@ -5,3 +5,7 @@ backend/uploads/
 # Producción y certificados SSL
 .env.prod
 nginx/certs/*.pem
+
+# Python
+__pycache__/
+*.pyc

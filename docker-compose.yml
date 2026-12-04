@@ -5,10 +5,10 @@ services:
     restart: unless-stopped
     command: --log-bin-trust-function-creators=1
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_dev}
+      MYSQL_DATABASE: ${DB_NAME:-proveo}
+      MYSQL_USER: ${DB_USER:-proveo}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-proveo_dev}
     ports:
       - "3307:3306"
     volumes:
@@ -20,7 +20,7 @@ services:
       - ./backend/db/migrations/003_procedimiento.sql:/docker-entrypoint-initdb.d/003_procedimiento.sql
       - ./backend/db/migrations/004_google_auth.sql:/docker-entrypoint-initdb.d/004_google_auth.sql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-root_dev}"]
       interval: 5s
       timeout: 5s
       retries: 20

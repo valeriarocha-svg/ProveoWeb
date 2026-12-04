@@ -1,0 +1,10 @@
+# Finales de línea LF en el repositorio y al clonar, también en Windows.
+# Evita que los SQL y scripts que se ejecutan dentro de los contenedores Linux se rompan con CRLF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary

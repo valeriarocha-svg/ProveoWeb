@@ -15,7 +15,7 @@ Proyecto escolar: aplicación web que conecta a clientes con proveedores de serv
 python scripts/proveo.py docker
 ```
 
-Abre http://localhost:5173. La base se crea y se llena sola la primera vez. Para reiniciarla: `docker compose down -v`.
+Equivale a `docker compose up --build`: no hay que configurar nada, porque el repositorio ya incluye un `.env` de desarrollo. Abre http://localhost:5173. La base se crea y se llena sola la primera vez. Para reiniciarla: `docker compose down -v`.
 
 ### Opción B: con Node.js y MySQL instalados
 
