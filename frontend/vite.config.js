@@ -1,8 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// En desarrollo, Vite reenvía la API y las imágenes subidas al backend.
-// En Docker Compose, VITE_API_TARGET apunta al contenedor del backend (http://backend:3000).
 const apiTarget = process.env.VITE_API_TARGET || 'http://127.0.0.1:3000'
 
 export default defineConfig({
@@ -10,6 +8,9 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    },
     proxy: {
       '/api': {
         target: apiTarget,
