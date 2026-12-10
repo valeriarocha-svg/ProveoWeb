@@ -41,7 +41,7 @@ services:
       DB_USER: ${DB_USER:-proveo}
       DB_PASSWORD: ${DB_PASSWORD:-proveo_dev}
       JWT_SECRET: ${JWT_SECRET:-proveo_dev_secret_local_2026}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-605197151802-pnf67r9fonsr2q79mc7slrcnu7226cpm.apps.googleusercontent.com}
       TZ: America/Mexico_City
     ports:
       - "3000:3000"
